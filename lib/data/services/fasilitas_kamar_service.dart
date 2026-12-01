@@ -225,31 +225,55 @@ class FasilitasKamarService {
 
     final desiredIds = jenisFasilitasIds.where((id) => id > 0).toSet();
 
-    final rowsToUpsert = desiredIds
-        .where((id) => !existingJenisIds.contains(id))
-        .map(
-          (jenisId) => <String, dynamic>{
-            'kamar_id': cleanKamarId,
-            'jenis_fasilitas_id': jenisId,
-            'jumlah': 1,
-            'kondisi': 'baik',
-          },
-        )
-        .toList();
+    final missingIds =
+        desiredIds.where((id) => !existingJenisIds.contains(id)).toList();
 
-    if (rowsToUpsert.isNotEmpty) {
-      try {
-        await _supabase.from('fasilitas_kamar').upsert(
-              rowsToUpsert,
-              onConflict: 'kamar_id,jenis_fasilitas_id',
-              ignoreDuplicates: true,
-            );
-      } on PostgrestException catch (e) {
-        if (e.code == '42P10') {
-          await _supabase.from('fasilitas_kamar').insert(rowsToUpsert);
-        } else {
+    if (missingIds.isNotEmpty) {
+      // Coba tanpa mengirim kolom 'kondisi' terlebih dahulu agar memakai DEFAULT
+      // kolom database, lalu fallback ke 'Baik' / 'baik' bila kena check constraint 23514.
+      final kandidatKondisi = <String?>[null, 'Baik', 'baik', 'Normal'];
+      Object? lastError;
+      var berhasil = false;
+
+      for (final kondisi in kandidatKondisi) {
+        final rowsToUpsert = missingIds
+            .map(
+              (jenisId) => <String, dynamic>{
+                'kamar_id': cleanKamarId,
+                'jenis_fasilitas_id': jenisId,
+                'jumlah': 1,
+                if (kondisi != null) 'kondisi': kondisi,
+              },
+            )
+            .toList();
+
+        try {
+          try {
+            await _supabase.from('fasilitas_kamar').upsert(
+                  rowsToUpsert,
+                  onConflict: 'kamar_id,jenis_fasilitas_id',
+                  ignoreDuplicates: true,
+                );
+          } on PostgrestException catch (e) {
+            if (e.code == '42P10') {
+              await _supabase.from('fasilitas_kamar').insert(rowsToUpsert);
+            } else {
+              rethrow;
+            }
+          }
+          berhasil = true;
+          break;
+        } on PostgrestException catch (e) {
+          lastError = e;
+          if (e.code == '23514' || e.code == '23502') {
+            continue;
+          }
           rethrow;
         }
+      }
+
+      if (!berhasil && lastError != null) {
+        throw lastError;
       }
     }
 

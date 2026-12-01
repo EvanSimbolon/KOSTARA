@@ -156,6 +156,40 @@ class ActionButtons extends StatelessWidget {
   }
 }
 
+class LogoutButton extends StatelessWidget {
+  final VoidCallback onPressed;
+
+  const LogoutButton({super.key, required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 150,
+      height: 42,
+      child: ElevatedButton.icon(
+        onPressed: onPressed,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: redLogout,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
+        ),
+        icon: const Icon(Icons.logout_rounded, size: 18, color: Colors.white),
+        label: const Text(
+          'Keluar',
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 13,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 InputDecoration fieldDecoration({String? hint, Widget? suffix}) =>
     InputDecoration(
       hintText: hint,

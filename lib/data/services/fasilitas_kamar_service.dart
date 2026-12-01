@@ -4,29 +4,7 @@ import '../../domain/models/jenis_fasilitas_model.dart';
 import '../../domain/models/supabase_fasilitas_kamar_model.dart';
 
 class FasilitasKamarService {
-  final SupabaseClient _supabase =
-      Supabase.instance.client;
-
-  // =========================
-  // READ FASILITAS KAMAR
-  // =========================
-
-  Future<List<SupabaseFasilitasKamarModel>>
-  getFasilitasKamar() async {
-    final data = await _supabase
-        .from('fasilitas_kamar')
-        .select()
-        .order('tanggal_pemasangan');
-
-    return (data as List)
-        .map(
-          (item) =>
-          SupabaseFasilitasKamarModel.fromMap(
-            Map<String, dynamic>.from(item),
-          ),
-    )
-        .toList();
-  }
+  final SupabaseClient _supabase = Supabase.instance.client;
 
   // =========================
   // READ FASILITAS BY KAMAR
@@ -51,7 +29,7 @@ class FasilitasKamarService {
   }
 
   // =========================
-  // READ JENIS FASILITAS
+  // READ JENIS FASILITAS (MASTER)
   // =========================
 
   Future<List<JenisFasilitasModel>> getJenisFasilitas() async {
@@ -113,6 +91,70 @@ class FasilitasKamarService {
   }
 
   // =========================
+  // UPDATE JENIS FASILITAS (MASTER)
+  // =========================
+
+  Future<JenisFasilitasModel> ubahJenisFasilitas({
+    required int id,
+    required String namaFasilitas,
+    String? deskripsi,
+  }) async {
+    final trimmedNama = namaFasilitas.trim();
+    if (trimmedNama.isEmpty) {
+      throw ArgumentError('Nama fasilitas wajib diisi.');
+    }
+
+    final existingList = await getJenisFasilitas();
+    final targetLower = trimmedNama.toLowerCase();
+    for (final item in existingList) {
+      if (item.id != id &&
+          item.namaFasilitas.trim().toLowerCase() == targetLower) {
+        throw Exception('Fasilitas "$trimmedNama" sudah terdaftar.');
+      }
+    }
+
+    final trimmedDeskripsi = deskripsi?.trim();
+    final payload = <String, dynamic>{
+      'nama_fasilitas': trimmedNama,
+      'deskripsi': (trimmedDeskripsi == null || trimmedDeskripsi.isEmpty)
+          ? null
+          : trimmedDeskripsi,
+    };
+
+    final updated = await _supabase
+        .from('jenis_fasilitas')
+        .update(payload)
+        .eq('id', id)
+        .select()
+        .single();
+
+    return JenisFasilitasModel.fromMap(
+      Map<String, dynamic>.from(updated),
+    );
+  }
+
+  // =========================
+  // DELETE JENIS FASILITAS (MASTER)
+  // =========================
+
+  Future<void> hapusJenisFasilitas(int id) async {
+    try {
+      await _supabase.from('jenis_fasilitas').delete().eq('id', id);
+    } on PostgrestException catch (e) {
+      final msg =
+          '${e.code ?? ''} ${e.message} ${e.details ?? ''}'.toLowerCase();
+      if (e.code == '23503' ||
+          msg.contains('foreign key') ||
+          msg.contains('violates')) {
+        throw Exception(
+          'Fasilitas tidak dapat dihapus karena masih digunakan oleh kamar.',
+        );
+      }
+      rethrow;
+    }
+  }
+
+  // =========================
   // SYNC FASILITAS UNTUK KAMAR
   // =========================
 
@@ -160,64 +202,5 @@ class FasilitasKamarService {
         rethrow;
       }
     }
-  }
-
-  // =========================
-  // CREATE
-  // =========================
-
-  Future<void> tambahFasilitasKamar(
-      SupabaseFasilitasKamarModel fasilitas,
-      ) async {
-    await _supabase
-        .from('fasilitas_kamar')
-        .insert({
-      'kamar_id': fasilitas.kamarId,
-      'jenis_fasilitas_id':
-      fasilitas.jenisFasilitasId,
-      'jumlah': fasilitas.jumlah,
-      'kondisi': fasilitas.kondisi,
-      'tanggal_pemasangan':
-      fasilitas.tanggalPemasangan
-          ?.toIso8601String()
-          .split('T')
-          .first,
-    });
-  }
-
-  // =========================
-  // UPDATE
-  // =========================
-
-  Future<void> ubahFasilitasKamar(
-      SupabaseFasilitasKamarModel fasilitas,
-      ) async {
-    await _supabase
-        .from('fasilitas_kamar')
-        .update({
-      'kamar_id': fasilitas.kamarId,
-      'jenis_fasilitas_id':
-      fasilitas.jenisFasilitasId,
-      'jumlah': fasilitas.jumlah,
-      'kondisi': fasilitas.kondisi,
-      'tanggal_pemasangan':
-      fasilitas.tanggalPemasangan
-          ?.toIso8601String()
-          .split('T')
-          .first,
-    }).eq('id', fasilitas.id);
-  }
-
-  // =========================
-  // DELETE
-  // =========================
-
-  Future<void> hapusFasilitasKamar(
-      String id,
-      ) async {
-    await _supabase
-        .from('fasilitas_kamar')
-        .delete()
-        .eq('id', id);
   }
 }

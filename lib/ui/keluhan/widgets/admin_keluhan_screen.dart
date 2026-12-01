@@ -1,5 +1,8 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../data/services/maintenance_service.dart';
@@ -138,24 +141,39 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
             .from('laporan_kerusakan')
             .select(
               'id, pelapor_id, fasilitas_kamar_id, fasilitas_nama, foto_url, '
-              'judul, deskripsi, status, dilaporkan_pada, diselesaikan_pada, '
+              'foto_selesai_url, judul, deskripsi, status, dilaporkan_pada, '
+              'diselesaikan_pada, '
               'pengguna!laporan_kerusakan_pelapor_id_fkey ( nama_lengkap ), '
               'fasilitas_kamar ( kamar ( id, nomor_kamar, kos_id ), '
               'jenis_fasilitas ( nama_fasilitas ) )',
             )
             .order('dilaporkan_pada', ascending: false);
       } catch (_) {
-        // Fallback jika kolom foto_url / fasilitas_nama belum ditambahkan di DB.
-        rows = await _supabase
-            .from('laporan_kerusakan')
-            .select(
-              'id, pelapor_id, fasilitas_kamar_id, '
-              'judul, deskripsi, status, dilaporkan_pada, diselesaikan_pada, '
-              'pengguna!laporan_kerusakan_pelapor_id_fkey ( nama_lengkap ), '
-              'fasilitas_kamar ( kamar ( id, nomor_kamar, kos_id ), '
-              'jenis_fasilitas ( nama_fasilitas ) )',
-            )
-            .order('dilaporkan_pada', ascending: false);
+        try {
+          // Fallback jika kolom foto_selesai_url belum ditambahkan di DB.
+          rows = await _supabase
+              .from('laporan_kerusakan')
+              .select(
+                'id, pelapor_id, fasilitas_kamar_id, fasilitas_nama, foto_url, '
+                'judul, deskripsi, status, dilaporkan_pada, diselesaikan_pada, '
+                'pengguna!laporan_kerusakan_pelapor_id_fkey ( nama_lengkap ), '
+                'fasilitas_kamar ( kamar ( id, nomor_kamar, kos_id ), '
+                'jenis_fasilitas ( nama_fasilitas ) )',
+              )
+              .order('dilaporkan_pada', ascending: false);
+        } catch (_) {
+          // Fallback jika kolom foto_url / fasilitas_nama belum ditambahkan di DB.
+          rows = await _supabase
+              .from('laporan_kerusakan')
+              .select(
+                'id, pelapor_id, fasilitas_kamar_id, '
+                'judul, deskripsi, status, dilaporkan_pada, diselesaikan_pada, '
+                'pengguna!laporan_kerusakan_pelapor_id_fkey ( nama_lengkap ), '
+                'fasilitas_kamar ( kamar ( id, nomor_kamar, kos_id ), '
+                'jenis_fasilitas ( nama_fasilitas ) )',
+              )
+              .order('dilaporkan_pada', ascending: false);
+        }
       }
 
       final parsed = <Map<String, dynamic>>[];
@@ -194,7 +212,9 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
           'kamar': nomorKamar,
           'fasilitas': fasilitasNama,
           'foto_url': row['foto_url']?.toString(),
+          'foto_selesai_url': row['foto_selesai_url']?.toString(),
           'dilaporkan_pada': row['dilaporkan_pada']?.toString() ?? '',
+          'diselesaikan_pada': row['diselesaikan_pada']?.toString() ?? '',
         });
       }
 
@@ -333,9 +353,26 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
                     _labelStatus(st),
                     style: GoogleFonts.inter(fontWeight: FontWeight.w600),
                   ),
+                  subtitle: st == 'selesai'
+                      ? Text(
+                          'Wajib unggah foto bukti penyelesaian',
+                          style: GoogleFonts.inter(
+                            fontSize: 11,
+                            color: const Color(0xFF2E8B57),
+                          ),
+                        )
+                      : null,
                   onTap: () {
                     Navigator.pop(ctx);
-                    if (st != statusSaatIni) {
+                    if (st == 'selesai') {
+                      if (st != statusSaatIni ||
+                          (item['foto_selesai_url'] as String?)
+                                  ?.trim()
+                                  .isNotEmpty !=
+                              true) {
+                        _tampilkanDialogFotoSelesai(item);
+                      }
+                    } else if (st != statusSaatIni) {
                       _ubahStatus(item, st);
                     }
                   },
@@ -344,6 +381,458 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  String _ekstensiDariNama(String nama) {
+    final clean = nama.split('?').first;
+    if (!clean.contains('.')) return 'jpg';
+    final ext = clean.split('.').last.toLowerCase();
+    return switch (ext) {
+      'jpg' || 'jpeg' || 'png' || 'webp' || 'gif' => ext,
+      _ => 'jpg',
+    };
+  }
+
+  String _mimeTypeDariEkstensi(String ext) {
+    return switch (ext.toLowerCase()) {
+      'png' => 'image/png',
+      'webp' => 'image/webp',
+      'gif' => 'image/gif',
+      _ => 'image/jpeg',
+    };
+  }
+
+  Future<void> _tampilkanDialogFotoSelesai(Map<String, dynamic> item) async {
+    Uint8List? fotoBytes;
+    String fotoNama = 'bukti.jpg';
+    bool sedangMengunggah = false;
+    String? errorLokal;
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogCtx) {
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            Future<void> pilihSumberFoto(ImageSource source) async {
+              if (sedangMengunggah) return;
+              try {
+                final picked = await ImagePicker().pickImage(
+                  source: source,
+                  imageQuality: 80,
+                );
+                if (picked == null) return;
+                final bytes = await picked.readAsBytes();
+                if (!dialogCtx.mounted) return;
+                setDialogState(() {
+                  fotoBytes = bytes;
+                  fotoNama = picked.name.isNotEmpty ? picked.name : picked.path;
+                  errorLokal = null;
+                });
+              } catch (e) {
+                if (!dialogCtx.mounted) return;
+                setDialogState(() {
+                  errorLokal = 'Gagal mengambil foto: $e';
+                });
+              }
+            }
+
+            Future<void> simpanDanSelesaikan() async {
+              if (fotoBytes == null || sedangMengunggah) {
+                if (fotoBytes == null) {
+                  setDialogState(() {
+                    errorLokal =
+                        'Foto bukti penyelesaian wajib diunggah terlebih dahulu.';
+                  });
+                }
+                return;
+              }
+
+              setDialogState(() {
+                sedangMengunggah = true;
+                errorLokal = null;
+              });
+
+              try {
+                final ext = _ekstensiDariNama(fotoNama);
+                final mimeType = _mimeTypeDariEkstensi(ext);
+                final storagePath =
+                    'selesai/${item['id']}/${DateTime.now().millisecondsSinceEpoch}.$ext';
+
+                await _supabase.storage
+                    .from('foto-keluhan')
+                    .uploadBinary(
+                      storagePath,
+                      fotoBytes!,
+                      fileOptions: FileOptions(
+                        contentType: mimeType,
+                        upsert: true,
+                      ),
+                    );
+
+                final fotoSelesaiUrl = _supabase.storage
+                    .from('foto-keluhan')
+                    .getPublicUrl(storagePath);
+
+                await _supabase
+                    .from('laporan_kerusakan')
+                    .update({
+                      'status': 'selesai',
+                      'diselesaikan_pada': DateTime.now().toIso8601String(),
+                      'foto_selesai_url': fotoSelesaiUrl,
+                    })
+                    .eq('id', item['id']);
+
+                if (dialogCtx.mounted) {
+                  Navigator.of(dialogCtx).pop();
+                }
+                if (!mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text(
+                      'Keluhan selesai & foto bukti penyelesaian tersimpan',
+                    ),
+                  ),
+                );
+                await _muatKeluhan();
+              } catch (e) {
+                if (!dialogCtx.mounted) return;
+                setDialogState(() {
+                  sedangMengunggah = false;
+                  errorLokal = 'Gagal menyimpan penyelesaian: $e';
+                });
+              }
+            }
+
+            return Dialog(
+              backgroundColor: const Color(0xFFFFFBF3),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+              ),
+              insetPadding: const EdgeInsets.symmetric(
+                horizontal: 20,
+                vertical: 24,
+              ),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFD9F3DF),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: const Icon(
+                              Icons.verified_outlined,
+                              color: Color(0xFF2E8B57),
+                              size: 20,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Bukti Penyelesaian Keluhan',
+                                  style: GoogleFonts.inter(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.bold,
+                                    color: const Color(0xFF2B1810),
+                                  ),
+                                ),
+                                Text(
+                                  '${item['judul']} • Kamar ${item['kamar']}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.inter(
+                                    fontSize: 11,
+                                    color: Colors.black54,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFFF0C2),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: const Color(
+                              0xFFE69500,
+                            ).withValues(alpha: 0.4),
+                          ),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Icon(
+                              Icons.info_outline_rounded,
+                              size: 16,
+                              color: Color(0xFF854836),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'Wajib unggah foto bukti penyelesaian keluhan sebelum menandai Selesai.',
+                                style: GoogleFonts.inter(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: const Color(0xFF4A3427),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: sedangMengunggah
+                                  ? null
+                                  : () => pilihSumberFoto(ImageSource.camera),
+                              icon: const Icon(
+                                Icons.camera_alt_outlined,
+                                size: 18,
+                              ),
+                              label: Text(
+                                'Kamera',
+                                style: GoogleFonts.inter(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: const Color(0xFF854836),
+                                side: const BorderSide(
+                                  color: Color(0xFF854836),
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 10,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: sedangMengunggah
+                                  ? null
+                                  : () => pilihSumberFoto(ImageSource.gallery),
+                              icon: const Icon(
+                                Icons.photo_library_outlined,
+                                size: 18,
+                              ),
+                              label: Text(
+                                'Galeri',
+                                style: GoogleFonts.inter(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: const Color(0xFF854836),
+                                side: const BorderSide(
+                                  color: Color(0xFF854836),
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 10,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      if (fotoBytes != null)
+                        Stack(
+                          alignment: Alignment.topRight,
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(12),
+                              child: Image.memory(
+                                fotoBytes!,
+                                height: 180,
+                                width: double.infinity,
+                                fit: BoxFit.cover,
+                              ),
+                            ),
+                            if (!sedangMengunggah)
+                              Padding(
+                                padding: const EdgeInsets.all(6),
+                                child: CircleAvatar(
+                                  radius: 14,
+                                  backgroundColor: Colors.black.withValues(
+                                    alpha: 0.65,
+                                  ),
+                                  child: IconButton(
+                                    padding: EdgeInsets.zero,
+                                    icon: const Icon(
+                                      Icons.close,
+                                      size: 16,
+                                      color: Colors.white,
+                                    ),
+                                    onPressed: () {
+                                      setDialogState(() {
+                                        fotoBytes = null;
+                                      });
+                                    },
+                                  ),
+                                ),
+                              ),
+                          ],
+                        )
+                      else
+                        Container(
+                          height: 130,
+                          width: double.infinity,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF6ECDC),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: const Color(0xFFDEC9A4)),
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const Icon(
+                                Icons.add_a_photo_outlined,
+                                size: 32,
+                                color: Color(0xFF854836),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                'Belum ada foto bukti dipilih',
+                                style: GoogleFonts.inter(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: const Color(0xFF4A3427),
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                'Pilih dari Kamera atau Galeri di atas',
+                                style: GoogleFonts.inter(
+                                  fontSize: 11,
+                                  color: Colors.black54,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      if (errorLokal != null) ...[
+                        const SizedBox(height: 10),
+                        Text(
+                          errorLokal!,
+                          style: GoogleFonts.inter(
+                            fontSize: 11,
+                            color: const Color(0xFFD9534F),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: sedangMengunggah
+                                  ? null
+                                  : () => Navigator.of(dialogCtx).pop(),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: const Color(0xFF4A3427),
+                                side: const BorderSide(
+                                  color: Color(0xFFDEC9A4),
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 12,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                              ),
+                              child: Text(
+                                'Batal',
+                                style: GoogleFonts.inter(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            flex: 2,
+                            child: ElevatedButton.icon(
+                              onPressed:
+                                  (fotoBytes == null || sedangMengunggah)
+                                  ? null
+                                  : simpanDanSelesaikan,
+                              icon: sedangMengunggah
+                                  ? const SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Colors.white,
+                                      ),
+                                    )
+                                  : const Icon(
+                                      Icons.check_circle_outline_rounded,
+                                      size: 18,
+                                    ),
+                              label: Text(
+                                sedangMengunggah
+                                    ? 'Menyimpan...'
+                                    : 'Simpan & Selesaikan',
+                                style: GoogleFonts.inter(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF2E8B57),
+                                foregroundColor: Colors.white,
+                                disabledBackgroundColor: Colors.grey.shade300,
+                                disabledForegroundColor: Colors.grey.shade600,
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 12,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
     );
   }
 
@@ -638,6 +1127,15 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
             ),
             if ((item['foto_url'] as String?)?.trim().isNotEmpty == true) ...[
               const SizedBox(height: 10),
+              Text(
+                'Foto Keluhan',
+                style: GoogleFonts.inter(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFF854836),
+                ),
+              ),
+              const SizedBox(height: 6),
               GestureDetector(
                 onTap: () => _tampilkanFotoKeluhan(item['foto_url'] as String),
                 child: ClipRRect(
@@ -668,6 +1166,93 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
                         ),
                         decoration: BoxDecoration(
                           color: Colors.black.withValues(alpha: 0.65),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.zoom_in, color: Colors.white, size: 14),
+                            SizedBox(width: 4),
+                            Text(
+                              'Perbesar',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+            if ((item['foto_selesai_url'] as String?)?.trim().isNotEmpty ==
+                true) ...[
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFD9F3DF),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.verified_rounded,
+                      size: 14,
+                      color: Color(0xFF2E8B57),
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      'Bukti Penyelesaian Admin',
+                      style: GoogleFonts.inter(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: const Color(0xFF2E8B57),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 6),
+              GestureDetector(
+                onTap: () =>
+                    _tampilkanFotoKeluhan(item['foto_selesai_url'] as String),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: Stack(
+                    alignment: Alignment.bottomRight,
+                    children: [
+                      Image.network(
+                        item['foto_selesai_url'] as String,
+                        height: 140,
+                        width: double.infinity,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => Container(
+                          height: 80,
+                          color: const Color(0xFFE7F5EB),
+                          alignment: Alignment.center,
+                          child: const Text(
+                            'Foto bukti penyelesaian gagal dimuat',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: Colors.black54,
+                            ),
+                          ),
+                        ),
+                      ),
+                      Container(
+                        margin: const EdgeInsets.all(8),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF2E8B57).withValues(alpha: 0.85),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: const Row(

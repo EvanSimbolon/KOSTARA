@@ -1,43 +1,47 @@
 import 'package:flutter/material.dart';
 
 import '../../data/services/fasilitas_kamar_service.dart';
-import '../../domain/models/supabase_fasilitas_kamar_model.dart';
 import '../../domain/models/jenis_fasilitas_model.dart';
-import 'tambah_fasilitas_kamar_page.dart';
-import 'edit_fasilitas_kamar_page.dart';
 
-class FasilitasKamarPage
-    extends StatefulWidget {
-  const FasilitasKamarPage({
-    super.key,
-  });
+class FasilitasKamarPage extends StatefulWidget {
+  const FasilitasKamarPage({super.key});
 
   @override
-  State<FasilitasKamarPage>
-  createState() =>
-      _FasilitasKamarPageState();
+  State<FasilitasKamarPage> createState() => _FasilitasKamarPageState();
 }
 
-class _FasilitasKamarPageState
-    extends State<FasilitasKamarPage> {
-  final FasilitasKamarService
-  _service =
-  FasilitasKamarService();
+class _FasilitasKamarPageState extends State<FasilitasKamarPage> {
+  final FasilitasKamarService _service = FasilitasKamarService();
+  final TextEditingController _searchController = TextEditingController();
 
-  List<SupabaseFasilitasKamarModel>
-  _data = [];
-
-  List<JenisFasilitasModel>
-  _jenis = [];
-
+  List<JenisFasilitasModel> _daftarFasilitas = [];
+  String _searchQuery = '';
   bool _isLoading = true;
-
   String? _errorMessage;
 
   @override
   void initState() {
     super.initState();
     _loadData();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  List<JenisFasilitasModel> get _filteredFasilitas {
+    final query = _searchQuery.trim().toLowerCase();
+    if (query.isEmpty) {
+      return _daftarFasilitas;
+    }
+
+    return _daftarFasilitas.where((item) {
+      final nama = item.namaFasilitas.toLowerCase();
+      final deskripsi = (item.deskripsi ?? '').toLowerCase();
+      return nama.contains(query) || deskripsi.contains(query);
+    }).toList();
   }
 
   Future<void> _loadData() async {
@@ -47,19 +51,11 @@ class _FasilitasKamarPageState
     });
 
     try {
-      final data =
-      await _service
-          .getFasilitasKamar();
-
-      final jenis =
-      await _service
-          .getJenisFasilitas();
-
+      final data = await _service.ambilSemuaJenisFasilitas();
       if (!mounted) return;
 
       setState(() {
-        _data = data;
-        _jenis = jenis;
+        _daftarFasilitas = data;
         _isLoading = false;
       });
     } catch (e) {
@@ -67,45 +63,73 @@ class _FasilitasKamarPageState
 
       setState(() {
         _isLoading = false;
-        _errorMessage =
-        'Gagal mengambil data fasilitas.\n\n$e';
+        _errorMessage = 'Gagal mengambil daftar fasilitas.\n\n${_cleanError(e)}';
       });
     }
   }
 
-  String _namaFasilitas(
-      int id,
-      ) {
-    for (final item
-    in _jenis) {
-      if (item.id == id) {
-        return item.namaFasilitas;
-      }
+  String _cleanError(Object error) {
+    final raw = error.toString();
+    if (raw.startsWith('Exception: ')) {
+      return raw.substring('Exception: '.length);
     }
-
-    return 'Tidak diketahui';
+    return raw;
   }
 
-  Future<void> _tambah() async {
-    final hasil =
-    await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) =>
-        const TambahFasilitasKamarPage(),
-      ),
-    );
-
-    if (!mounted) return;
-    if (hasil == true) {
-      _loadData();
+  IconData _iconUntukFasilitas(String nama) {
+    final lower = nama.toLowerCase();
+    if (lower.contains('ac') || lower.contains('pendingin')) {
+      return Icons.ac_unit_rounded;
     }
+    if (lower.contains('wifi') || lower.contains('internet')) {
+      return Icons.wifi_rounded;
+    }
+    if (lower.contains('kasur') ||
+        lower.contains('ranjang') ||
+        lower.contains('tempat tidur') ||
+        lower.contains('bed')) {
+      return Icons.bed_rounded;
+    }
+    if (lower.contains('kamar mandi') ||
+        lower.contains('shower') ||
+        lower.contains('toilet') ||
+        lower.contains('wc')) {
+      return Icons.bathtub_outlined;
+    }
+    if (lower.contains('tv') || lower.contains('televisi')) {
+      return Icons.tv_rounded;
+    }
+    if (lower.contains('meja') ||
+        lower.contains('belajar') ||
+        lower.contains('kerja')) {
+      return Icons.desk_rounded;
+    }
+    if (lower.contains('lemari') ||
+        lower.contains('rak') ||
+        lower.contains('pakaian')) {
+      return Icons.door_sliding_outlined;
+    }
+    if (lower.contains('kipas')) {
+      return Icons.air_rounded;
+    }
+    if (lower.contains('kulkas')) {
+      return Icons.kitchen_rounded;
+    }
+    if (lower.contains('parkir') ||
+        lower.contains('motor') ||
+        lower.contains('mobil')) {
+      return Icons.local_parking_rounded;
+    }
+    if (lower.contains('dapur') || lower.contains('kompor')) {
+      return Icons.soup_kitchen_outlined;
+    }
+    return Icons.chair_alt_rounded;
   }
 
-  Future<void> _tambahJenisFasilitas() async {
+  Future<void> _bukaTambahFasilitas() async {
     final hasil = await showDialog<JenisFasilitasModel>(
       context: context,
-      builder: (_) => _TambahJenisFasilitasDialog(service: _service),
+      builder: (_) => _FormJenisFasilitasDialog(service: _service),
     );
 
     if (!mounted || hasil == null) return;
@@ -113,7 +137,7 @@ class _FasilitasKamarPageState
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          'Master fasilitas "${hasil.namaFasilitas}" berhasil disimpan.',
+          'Fasilitas "${hasil.namaFasilitas}" berhasil ditambahkan.',
         ),
         backgroundColor: const Color(0xFF2E7D32),
       ),
@@ -122,258 +146,253 @@ class _FasilitasKamarPageState
     await _loadData();
   }
 
-  Future<void> _edit(
-      SupabaseFasilitasKamarModel
-      fasilitas,
-      ) async {
-    final hasil =
-    await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) =>
-            EditFasilitasKamarPage(
-              fasilitas:
-              fasilitas,
-            ),
+  Future<void> _bukaEditFasilitas(JenisFasilitasModel item) async {
+    final hasil = await showDialog<JenisFasilitasModel>(
+      context: context,
+      builder: (_) => _FormJenisFasilitasDialog(
+        service: _service,
+        initialData: item,
       ),
     );
 
-    if (!mounted) return;
-    if (hasil == true) {
-      _loadData();
-    }
-  }
+    if (!mounted || hasil == null) return;
 
-  Future<void> _hapus(
-      SupabaseFasilitasKamarModel
-      fasilitas,
-      ) async {
-    final nama =
-    _namaFasilitas(
-      fasilitas
-          .jenisFasilitasId,
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Fasilitas "${hasil.namaFasilitas}" berhasil diperbarui.',
+        ),
+        backgroundColor: const Color(0xFF2E7D32),
+      ),
     );
 
-    final konfirmasi =
-    await showDialog<bool>(
+    await _loadData();
+  }
+
+  Future<void> _hapusFasilitas(JenisFasilitasModel item) async {
+    final konfirmasi = await showDialog<bool>(
       context: context,
-      builder:
-          (context) {
+      builder: (dialogContext) {
         return AlertDialog(
-          title:
-          const Text(
+          title: const Text(
             'Hapus Fasilitas',
+            style: TextStyle(
+              color: Color(0xFF753924),
+              fontWeight: FontWeight.bold,
+            ),
           ),
-          content:
-          Text(
-            'Hapus $nama dari data fasilitas kamar?',
+          content: Text(
+            'Yakin ingin menghapus "${item.namaFasilitas}" dari daftar fasilitas?',
           ),
           actions: [
             TextButton(
-              onPressed:
-                  () =>
-                  Navigator.pop(
-                    context,
-                    false,
-                  ),
-              child:
-              const Text(
-                'Batal',
-              ),
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Batal'),
             ),
             ElevatedButton(
-              onPressed:
-                  () =>
-                  Navigator.pop(
-                    context,
-                    true,
-                  ),
-              style:
-              ElevatedButton.styleFrom(
-                backgroundColor:
-                Colors.red,
-                foregroundColor:
-                Colors.white,
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFB3261E),
+                foregroundColor: Colors.white,
               ),
-              child:
-              const Text(
-                'Hapus',
-              ),
+              child: const Text('Hapus'),
             ),
           ],
         );
       },
     );
 
-    if (konfirmasi != true) {
-      return;
-    }
+    if (konfirmasi != true) return;
 
     try {
-      await _service
-          .hapusFasilitasKamar(
-        fasilitas.id,
-      );
-
+      await _service.hapusJenisFasilitas(item.id);
       if (!mounted) return;
 
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(
-        const SnackBar(
-          content:
-          Text(
-            'Fasilitas berhasil dihapus.',
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Fasilitas "${item.namaFasilitas}" berhasil dihapus.',
           ),
+          backgroundColor: const Color(0xFF2E7D32),
         ),
       );
 
-      _loadData();
+      await _loadData();
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(
+      ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content:
-          Text(
-            'Gagal menghapus data: $e',
-          ),
+          content: Text(_cleanError(e)),
+          backgroundColor: const Color(0xFFB3261E),
         ),
       );
     }
   }
 
   @override
-  Widget build(
-      BuildContext context,
-      ) {
+  Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor:
-      const Color(
-        0xFFFFF8D8,
-      ),
+      backgroundColor: const Color(0xFFFFF8D8),
       body: SafeArea(
+        top: false,
         child: Column(
           children: [
-            Container(
-              width:
-              double.infinity,
-              padding:
-              const EdgeInsets.fromLTRB(
-                18,
-                22,
-                18,
-                22,
-              ),
-              decoration:
-              const BoxDecoration(
-                color:
-                Color(
-                  0xFF753924,
-                ),
-                borderRadius:
-                BorderRadius.only(
-                  bottomLeft:
-                  Radius.circular(
-                    30,
-                  ),
-                  bottomRight:
-                  Radius.circular(
-                    30,
-                  ),
-                ),
-              ),
-              child:
-              Row(
-                children: [
-                  IconButton(
-                    onPressed:
-                        () =>
-                        Navigator.pop(
-                          context,
-                        ),
-                    icon:
-                    const Icon(
-                      Icons
-                          .arrow_back_ios_new,
-                      color:
-                      Colors.white,
-                    ),
-                  ),
-                  const SizedBox(
-                    width: 4,
-                  ),
-                  const Expanded(
-                    child:
-                    Text(
-                      'Fasilitas Kamar',
-                      style:
-                      TextStyle(
-                        color:
-                        Colors.white,
-                        fontSize:
-                        21,
-                        fontWeight:
-                        FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                  Tooltip(
-                    message: 'Tambah Master Fasilitas',
-                    child: TextButton.icon(
-                      onPressed: _tambahJenisFasilitas,
-                      icon: const Icon(
-                        Icons.add_circle_outline,
-                        color: Color(0xFF5A2A06),
-                        size: 18,
-                      ),
-                      label: const Text(
-                        'Jenis',
-                        style: TextStyle(
-                          color: Color(0xFF5A2A06),
-                          fontWeight: FontWeight.bold,
-                          fontSize: 13,
-                        ),
-                      ),
-                      style: TextButton.styleFrom(
-                        backgroundColor: const Color(0xFFFFB22C),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 6,
-                        ),
-                        minimumSize: Size.zero,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  IconButton(
-                    tooltip: 'Tambah Fasilitas Kamar',
-                    onPressed:
-                    _tambah,
-                    icon:
-                    const Icon(
-                      Icons.add,
-                      color:
-                      Colors.white,
-                      size: 28,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            Expanded(
-              child:
-              _buildContent(),
-            ),
+            _buildHeader(),
+            Expanded(child: _buildContent()),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildHeader() {
+    return SizedBox(
+      height: 140,
+      child: Stack(
+        children: [
+          Container(
+            height: 115,
+            width: double.infinity,
+            decoration: const BoxDecoration(
+              color: Color(0xFF753924),
+              borderRadius: BorderRadius.only(
+                bottomLeft: Radius.circular(40),
+                bottomRight: Radius.circular(40),
+              ),
+            ),
+          ),
+          Positioned(
+            top: -30,
+            right: -20,
+            child: Container(
+              width: 140,
+              height: 140,
+              decoration: const BoxDecoration(
+                color: Color(0xFFF7A61E),
+                shape: BoxShape.circle,
+              ),
+            ),
+          ),
+          Positioned(
+            top: 45,
+            left: 16,
+            right: 16,
+            child: Row(
+              children: [
+                GestureDetector(
+                  onTap: () => Navigator.of(context).maybePop(),
+                  child: const Icon(
+                    Icons.arrow_back_ios_new,
+                    color: Colors.white,
+                    size: 20,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Text(
+                    'Daftar Fasilitas',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Positioned(
+            bottom: 0,
+            left: 16,
+            right: 16,
+            child: Row(
+              children: [
+                Expanded(
+                  child: Container(
+                    height: 46,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.08),
+                          blurRadius: 4,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.search,
+                          color: Color(0xFF333333),
+                          size: 22,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: TextField(
+                            controller: _searchController,
+                            onChanged: (value) {
+                              setState(() => _searchQuery = value);
+                            },
+                            decoration: const InputDecoration(
+                              hintText: 'Cari nama atau deskripsi fasilitas',
+                              hintStyle: TextStyle(
+                                color: Color(0xFF888888),
+                                fontSize: 13,
+                              ),
+                              border: InputBorder.none,
+                              isDense: true,
+                            ),
+                          ),
+                        ),
+                        if (_searchQuery.isNotEmpty)
+                          GestureDetector(
+                            onTap: () {
+                              _searchController.clear();
+                              setState(() => _searchQuery = '');
+                            },
+                            child: const Icon(
+                              Icons.close,
+                              size: 18,
+                              color: Color(0xFF888888),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Tooltip(
+                  message: 'Tambah Fasilitas',
+                  child: Material(
+                    color: const Color(0xFFFFB22C),
+                    borderRadius: BorderRadius.circular(12),
+                    elevation: 2,
+                    shadowColor: Colors.black26,
+                    child: InkWell(
+                      onTap: _bukaTambahFasilitas,
+                      borderRadius: BorderRadius.circular(12),
+                      child: const SizedBox(
+                        width: 46,
+                        height: 46,
+                        child: Icon(
+                          Icons.add,
+                          color: Color(0xFF5A2A06),
+                          size: 26,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -381,50 +400,36 @@ class _FasilitasKamarPageState
   Widget _buildContent() {
     if (_isLoading) {
       return const Center(
-        child:
-        CircularProgressIndicator(),
+        child: CircularProgressIndicator(color: Color(0xFF753924)),
       );
     }
 
-    if (_errorMessage !=
-        null) {
+    if (_errorMessage != null) {
       return Center(
-        child:
-        Padding(
-          padding:
-          const EdgeInsets.all(
-            24,
-          ),
-          child:
-          Column(
-            mainAxisSize:
-            MainAxisSize.min,
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
               const Icon(
                 Icons.error_outline,
                 size: 56,
-                color:
-                Color(
-                  0xFFB3261E,
-                ),
+                color: Color(0xFFB3261E),
               ),
-              const SizedBox(
-                height: 12,
-              ),
+              const SizedBox(height: 12),
               Text(
                 _errorMessage!,
-                textAlign:
-                TextAlign.center,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Color(0xFF333333)),
               ),
-              const SizedBox(
-                height: 18,
-              ),
-              ElevatedButton(
-                onPressed:
-                _loadData,
-                child:
-                const Text(
-                  'Coba Lagi',
+              const SizedBox(height: 18),
+              ElevatedButton.icon(
+                onPressed: _loadData,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Coba Lagi'),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF753924),
+                  foregroundColor: Colors.white,
                 ),
               ),
             ],
@@ -433,70 +438,55 @@ class _FasilitasKamarPageState
       );
     }
 
-    if (_data.isEmpty) {
-      return Center(
-        child:
-        Column(
-          mainAxisSize:
-          MainAxisSize.min,
+    if (_daftarFasilitas.isEmpty) {
+      return RefreshIndicator(
+        onRefresh: _loadData,
+        color: const Color(0xFF753924),
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 64),
           children: [
             const Icon(
-              Icons
-                  .home_repair_service_outlined,
-              size: 70,
-              color:
-              Color(
-                0xFFB57514,
-              ),
+              Icons.chair_alt_rounded,
+              size: 72,
+              color: Color(0xFFB57514),
             ),
-            const SizedBox(
-              height: 14,
-            ),
+            const SizedBox(height: 14),
             const Text(
-              'Belum ada fasilitas kamar.',
-              style:
-              TextStyle(
+              'Belum ada fasilitas terdaftar.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
                 fontSize: 16,
-                fontWeight:
-                FontWeight.bold,
-                color:
-                Color(
-                  0xFF753924,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF753924),
+              ),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Tambahkan fasilitas di sini agar otomatis tersedia di dropdown saat menambah atau mengedit kamar.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 13,
+                color: Colors.black54,
+              ),
+            ),
+            const SizedBox(height: 20),
+            Center(
+              child: ElevatedButton.icon(
+                onPressed: _bukaTambahFasilitas,
+                icon: const Icon(Icons.add),
+                label: const Text(
+                  'Tambah Fasilitas',
+                  style: TextStyle(fontWeight: FontWeight.bold),
                 ),
-              ),
-            ),
-            const SizedBox(
-              height: 18,
-            ),
-            ElevatedButton.icon(
-              onPressed:
-              _tambah,
-              icon:
-              const Icon(
-                Icons.add,
-              ),
-              label:
-              const Text(
-                'Tambah Fasilitas',
-              ),
-              style:
-              ElevatedButton.styleFrom(
-                backgroundColor:
-                const Color(
-                  0xFF753924,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFFFB22C),
+                  foregroundColor: const Color(0xFF5A2A06),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 12,
+                  ),
                 ),
-                foregroundColor:
-                Colors.white,
-              ),
-            ),
-            const SizedBox(height: 10),
-            OutlinedButton.icon(
-              onPressed: _tambahJenisFasilitas,
-              icon: const Icon(Icons.add_circle_outline),
-              label: const Text('Tambah Master Fasilitas'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFF753924),
-                side: const BorderSide(color: Color(0xFF753924)),
               ),
             ),
           ],
@@ -504,173 +494,132 @@ class _FasilitasKamarPageState
       );
     }
 
-    return RefreshIndicator(
-      onRefresh:
-      _loadData,
-      child:
-      ListView.builder(
-        padding:
-        const EdgeInsets.all(
-          18,
+    final filtered = _filteredFasilitas;
+
+    if (filtered.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.search_off_rounded,
+                size: 56,
+                color: Color(0xFFB57514),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Fasilitas "$_searchQuery" tidak ditemukan.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFF753924),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextButton(
+                onPressed: () {
+                  _searchController.clear();
+                  setState(() => _searchQuery = '');
+                },
+                style: TextButton.styleFrom(
+                  foregroundColor: const Color(0xFF753924),
+                ),
+                child: const Text('Reset Pencarian'),
+              ),
+            ],
+          ),
         ),
-        itemCount:
-        _data.length,
-        itemBuilder:
-            (context, index) {
-          final item =
-          _data[index];
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: _loadData,
+      color: const Color(0xFF753924),
+      child: ListView.builder(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+        itemCount: filtered.length,
+        itemBuilder: (context, index) {
+          final item = filtered[index];
+          final deskripsiText = (item.deskripsi ?? '').trim();
+          final subtitle = deskripsiText.isNotEmpty
+              ? deskripsiText
+              : 'Tersedia untuk dipilih saat tambah/edit kamar';
 
           return Card(
-            color:
-            Colors.white,
-            margin:
-            const EdgeInsets.only(
-              bottom: 14,
+            color: Colors.white,
+            elevation: 1.5,
+            margin: const EdgeInsets.only(bottom: 12),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: const BorderSide(color: Color(0xFFEDE0C8)),
             ),
-            shape:
-            RoundedRectangleBorder(
-              borderRadius:
-              BorderRadius.circular(
-                18,
-              ),
-            ),
-            child:
-            Padding(
-              padding:
-              const EdgeInsets.all(
-                16,
-              ),
-              child:
-              Row(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              child: Row(
                 children: [
                   Container(
-                    width:
-                    48,
-                    height:
-                    48,
-                    decoration:
-                    BoxDecoration(
-                      color:
-                      const Color(
-                        0xFFFFE9A8,
-                      ),
-                      borderRadius:
-                      BorderRadius
-                          .circular(
-                        14,
-                      ),
+                    width: 46,
+                    height: 46,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFE9A8),
+                      borderRadius: BorderRadius.circular(13),
                     ),
-                    child:
-                    const Icon(
-                      Icons
-                          .home_repair_service_rounded,
-                      color:
-                      Color(
-                        0xFF753924,
-                      ),
+                    child: Icon(
+                      _iconUntukFasilitas(item.namaFasilitas),
+                      color: const Color(0xFF753924),
+                      size: 24,
                     ),
                   ),
-
-                  const SizedBox(
-                    width: 12,
-                  ),
-
+                  const SizedBox(width: 12),
                   Expanded(
-                    child:
-                    Column(
-                      crossAxisAlignment:
-                      CrossAxisAlignment
-                          .start,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          _namaFasilitas(
-                            item.jenisFasilitasId,
-                          ),
-                          style:
-                          const TextStyle(
-                            fontSize:
-                            16,
-                            fontWeight:
-                            FontWeight
-                                .bold,
-                            color:
-                            Color(
-                              0xFF753924,
-                            ),
+                          item.namaFasilitas,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF753924),
                           ),
                         ),
-                        const SizedBox(
-                          height: 5,
-                        ),
+                        const SizedBox(height: 4),
                         Text(
-                          'Jumlah: ${item.jumlah}',
-                        ),
-                        const SizedBox(
-                          height: 3,
-                        ),
-                        Text(
-                          'Kondisi: ${item.kondisi}',
-                          style:
-                          const TextStyle(
-                            color:
-                            Colors.black54,
+                          subtitle,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: deskripsiText.isNotEmpty
+                                ? Colors.black87
+                                : Colors.black54,
                           ),
                         ),
-                        if (item
-                            .tanggalPemasangan !=
-                            null)
-                          Text(
-                            'Pemasangan: ${item.tanggalPemasangan!.day}/${item.tanggalPemasangan!.month}/${item.tanggalPemasangan!.year}',
-                            style:
-                            const TextStyle(
-                              color:
-                              Colors.black54,
-                              fontSize:
-                              12,
-                            ),
-                          ),
                       ],
                     ),
                   ),
-
-                  PopupMenuButton<
-                      String>(
-                    onSelected:
-                        (value) {
-                      if (value ==
-                          'edit') {
-                        _edit(
-                          item,
-                        );
-                      }
-
-                      if (value ==
-                          'hapus') {
-                        _hapus(
-                          item,
-                        );
-                      }
-                    },
-                    itemBuilder:
-                        (context) =>
-                    const [
-                      PopupMenuItem(
-                        value:
-                        'edit',
-                        child:
-                        Text(
-                          'Edit',
-                        ),
-                      ),
-                      PopupMenuItem(
-                        value:
-                        'hapus',
-                        child:
-                        Text(
-                          'Hapus',
-                        ),
-                      ),
-                    ],
+                  const SizedBox(width: 4),
+                  IconButton(
+                    tooltip: 'Edit Fasilitas',
+                    onPressed: () => _bukaEditFasilitas(item),
+                    icon: const Icon(
+                      Icons.edit_outlined,
+                      color: Color(0xFF753924),
+                      size: 21,
+                    ),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  IconButton(
+                    tooltip: 'Hapus Fasilitas',
+                    onPressed: () => _hapusFasilitas(item),
+                    icon: const Icon(
+                      Icons.delete_outline,
+                      color: Color(0xFFB3261E),
+                      size: 21,
+                    ),
+                    visualDensity: VisualDensity.compact,
                   ),
                 ],
               ),
@@ -682,29 +631,53 @@ class _FasilitasKamarPageState
   }
 }
 
-class _TambahJenisFasilitasDialog extends StatefulWidget {
+class _FormJenisFasilitasDialog extends StatefulWidget {
   final FasilitasKamarService service;
+  final JenisFasilitasModel? initialData;
 
-  const _TambahJenisFasilitasDialog({required this.service});
+  const _FormJenisFasilitasDialog({
+    required this.service,
+    this.initialData,
+  });
 
   @override
-  State<_TambahJenisFasilitasDialog> createState() =>
-      _TambahJenisFasilitasDialogState();
+  State<_FormJenisFasilitasDialog> createState() =>
+      _FormJenisFasilitasDialogState();
 }
 
-class _TambahJenisFasilitasDialogState
-    extends State<_TambahJenisFasilitasDialog> {
+class _FormJenisFasilitasDialogState extends State<_FormJenisFasilitasDialog> {
   final _formKey = GlobalKey<FormState>();
-  final _namaController = TextEditingController();
-  final _deskripsiController = TextEditingController();
+  late final TextEditingController _namaController;
+  late final TextEditingController _deskripsiController;
   bool _isSaving = false;
   String? _errorText;
+
+  bool get _isEdit => widget.initialData != null;
+
+  @override
+  void initState() {
+    super.initState();
+    _namaController = TextEditingController(
+      text: widget.initialData?.namaFasilitas ?? '',
+    );
+    _deskripsiController = TextEditingController(
+      text: widget.initialData?.deskripsi ?? '',
+    );
+  }
 
   @override
   void dispose() {
     _namaController.dispose();
     _deskripsiController.dispose();
     super.dispose();
+  }
+
+  String _cleanError(Object error) {
+    final raw = error.toString();
+    if (raw.startsWith('Exception: ')) {
+      return raw.substring('Exception: '.length);
+    }
+    return raw;
   }
 
   Future<void> _simpan() async {
@@ -716,10 +689,19 @@ class _TambahJenisFasilitasDialogState
     });
 
     try {
-      final hasil = await widget.service.tambahJenisFasilitas(
-        namaFasilitas: _namaController.text,
-        deskripsi: _deskripsiController.text,
-      );
+      final JenisFasilitasModel hasil;
+      if (_isEdit) {
+        hasil = await widget.service.ubahJenisFasilitas(
+          id: widget.initialData!.id,
+          namaFasilitas: _namaController.text,
+          deskripsi: _deskripsiController.text,
+        );
+      } else {
+        hasil = await widget.service.tambahJenisFasilitas(
+          namaFasilitas: _namaController.text,
+          deskripsi: _deskripsiController.text,
+        );
+      }
 
       if (!mounted) return;
       Navigator.of(context).pop(hasil);
@@ -727,7 +709,7 @@ class _TambahJenisFasilitasDialogState
       if (!mounted) return;
       setState(() {
         _isSaving = false;
-        _errorText = 'Gagal menyimpan jenis fasilitas: $e';
+        _errorText = _cleanError(e);
       });
     }
   }
@@ -735,9 +717,9 @@ class _TambahJenisFasilitasDialogState
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text(
-        'Tambah Master Fasilitas',
-        style: TextStyle(
+      title: Text(
+        _isEdit ? 'Edit Fasilitas' : 'Tambah Fasilitas',
+        style: const TextStyle(
           color: Color(0xFF753924),
           fontWeight: FontWeight.bold,
         ),
@@ -810,7 +792,7 @@ class _TambahJenisFasilitasDialogState
                     color: Colors.white,
                   ),
                 )
-              : const Text('Simpan'),
+              : Text(_isEdit ? 'Simpan Perubahan' : 'Simpan'),
         ),
       ],
     );

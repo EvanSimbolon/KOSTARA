@@ -62,6 +62,9 @@ class _DashboardPageState extends State<DashboardPage> {
   String _namaPenghuni = 'Penghuni';
   String _nominalTagihan = 'Rp 0';
   String _jatuhTempoText = 'Tidak ada tagihan aktif';
+  bool _sudahDibayarPeriodeIni = false;
+  String? _statusPembayaranPeriodeIni;
+  String? _infoTagihanSelanjutnya;
   String _nomorKamar = '-';
   List<String> _fasilitasChips = const [];
   String? _fotoKamarUrl;
@@ -110,6 +113,59 @@ class _DashboardPageState extends State<DashboardPage> {
       return jtDate;
     }
     return jatuhTempo;
+  }
+
+  DateTime _tambahBulan(DateTime base, int months) {
+    final totalMonths = (base.year * 12 + (base.month - 1)) + months;
+    final targetYear = totalMonths ~/ 12;
+    final targetMonth = (totalMonths % 12) + 1;
+    final lastDayOfMonth = DateTime(targetYear, targetMonth + 1, 0).day;
+    final clampedDay = base.day > lastDayOfMonth ? lastDayOfMonth : base.day;
+    return DateTime(targetYear, targetMonth, clampedDay);
+  }
+
+  DateTime? _hitungTanggalTagihanSelanjutnya({
+    DateTime? periodeMulai,
+    DateTime? periodeSelesai,
+    DateTime? tanggalMulaiSewa,
+  }) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+
+    if (periodeSelesai != null) {
+      final ps = DateTime(
+        periodeSelesai.year,
+        periodeSelesai.month,
+        periodeSelesai.day,
+      );
+      if (ps.isAfter(today)) {
+        return ps;
+      }
+    }
+
+    if (periodeMulai != null) {
+      final pm = DateTime(
+        periodeMulai.year,
+        periodeMulai.month,
+        periodeMulai.day,
+      );
+      final plusOneMonth = _tambahBulan(pm, 1);
+      if (plusOneMonth.isAfter(today)) {
+        return plusOneMonth;
+      }
+    }
+
+    final anchor = tanggalMulaiSewa ?? periodeMulai ?? periodeSelesai;
+    if (anchor == null) return null;
+
+    final startDate = DateTime(anchor.year, anchor.month, anchor.day);
+    var monthsToAdd = 1;
+    var candidate = _tambahBulan(startDate, monthsToAdd);
+    while (!candidate.isAfter(today)) {
+      monthsToAdd++;
+      candidate = _tambahBulan(startDate, monthsToAdd);
+    }
+    return candidate;
   }
 
   String _formatStatusKeluhan(String? status) {
@@ -177,6 +233,9 @@ class _DashboardPageState extends State<DashboardPage> {
       String statusSewa = 'Aktif';
       String nominalTagihan = 'Rp 0';
       String jatuhTempoText = 'Tidak ada tagihan aktif';
+      bool sudahDibayarPeriodeIni = false;
+      String? statusPembayaranPeriodeIni;
+      String? infoTagihanSelanjutnya;
       String jadwalBayarDate = '-';
       String jadwalBayarTitle = 'Belum ada jatuh tempo';
       String? kosId;
@@ -285,10 +344,14 @@ class _DashboardPageState extends State<DashboardPage> {
 
         // 3. Tagihan aktif & status pembayaran milik penyewaan ini
         if (penyewaanId != null) {
+          final tanggalMulaiSewa = Formatters.parseDate(
+            penyewaan['tanggal_mulai'],
+          );
           final tagihan = await client
               .from('tagihan')
               .select(
-                'id, periode_mulai, tanggal_jatuh_tempo, jumlah_tagihan, status',
+                'id, periode_mulai, periode_selesai, tanggal_jatuh_tempo, '
+                'jumlah_tagihan, status',
               )
               .eq('penyewaan_id', penyewaanId)
               .inFilter('status', ['belum_bayar', 'terlambat', 'dibayar_sebagian'])
@@ -299,18 +362,16 @@ class _DashboardPageState extends State<DashboardPage> {
           if (tagihan != null) {
             final tagihanId = tagihan['id']?.toString();
             final jumlah = Formatters.toNumber(tagihan['jumlah_tagihan']);
+            final nominalAsli = Formatters.rupiah(jumlah);
             final periodeMulai = Formatters.parseDate(tagihan['periode_mulai']);
+            final periodeSelesai = Formatters.parseDate(
+              tagihan['periode_selesai'],
+            );
             final jt = _resolveDueDate(
               periodeMulai,
               Formatters.parseDate(tagihan['tanggal_jatuh_tempo']),
             );
             final statusTagihan = tagihan['status']?.toString();
-            nominalTagihan = Formatters.rupiah(jumlah);
-            jatuhTempoText = jt == null
-                ? 'Jatuh Tempo: -'
-                : 'Jatuh Tempo: ${Formatters.tanggalPanjang(jt)}';
-            jadwalBayarDate = jt == null ? '-' : Formatters.tanggalPanjang(jt);
-            jadwalBayarTitle = 'Jatuh Tempo Pembayaran';
 
             // Cek status pembayaran terbaru untuk tagihan aktif
             Map<String, dynamic>? latestPay;
@@ -331,85 +392,145 @@ class _DashboardPageState extends State<DashboardPage> {
             final payStatus = latestPay?['status']?.toString();
             final payCatatan = latestPay?['catatan']?.toString().trim();
 
-            if (payStatus == 'menunggu_verifikasi') {
-              notifikasiList.add(
-                _TenantNotifItem(
-                  title: 'Pembayaran Menunggu Verifikasi',
-                  subtitle:
-                      '$nominalTagihan • Bukti pembayaran sedang diperiksa pemilik kos',
-                  icon: Icons.hourglass_top_rounded,
-                  iconBg: const Color(0xFFFFF0C2),
-                  iconColor: const Color(0xFFB55D00),
-                  route: AppRoutes.tenantBuktiPembayaran,
-                  isUnread: true,
-                ),
+            if (payStatus == 'menunggu_verifikasi' ||
+                payStatus == 'terverifikasi') {
+              sudahDibayarPeriodeIni = true;
+              statusPembayaranPeriodeIni = payStatus;
+              nominalTagihan = 'Rp 0';
+              jatuhTempoText = payStatus == 'menunggu_verifikasi'
+                  ? 'Status: Menunggu Verifikasi Pemilik'
+                  : 'Status: Tagihan Bulan Ini Lunas';
+
+              final nextDate = _hitungTanggalTagihanSelanjutnya(
+                periodeMulai: periodeMulai,
+                periodeSelesai: periodeSelesai,
+                tanggalMulaiSewa: tanggalMulaiSewa,
               );
-            } else if (payStatus == 'ditolak') {
-              notifikasiList.add(
-                _TenantNotifItem(
-                  title: 'Pembayaran Ditolak',
-                  subtitle: payCatatan != null && payCatatan.isNotEmpty
-                      ? 'Alasan: $payCatatan • Ketuk untuk kirim ulang bukti'
-                      : 'Bukti pembayaran ditolak pemilik kos • Ketuk untuk kirim ulang',
-                  icon: Icons.error_outline_rounded,
-                  iconBg: const Color(0xFFFFE3E1),
-                  iconColor: const Color(0xFFC64A4A),
-                  route: AppRoutes.tenantBuktiPembayaran,
-                  isUnread: true,
-                ),
-              );
-            } else if (payStatus == 'terverifikasi') {
-              notifikasiList.add(
-                _TenantNotifItem(
-                  title: 'Pembayaran Terverifikasi',
-                  subtitle: '$nominalTagihan • Tagihan periode ini telah lunas',
-                  icon: Icons.check_circle_rounded,
-                  iconBg: const Color(0xFFDCE9D4),
-                  iconColor: const Color(0xFF2E6B3E),
-                  route: AppRoutes.tenantRiwayat,
-                ),
-              );
+              if (nextDate != null) {
+                infoTagihanSelanjutnya =
+                    'Tagihan selanjutnya: ${Formatters.tanggalPanjang(nextDate)}';
+                jadwalBayarDate = Formatters.tanggalPanjang(nextDate);
+                jadwalBayarTitle = 'Tagihan Berikutnya';
+              } else {
+                infoTagihanSelanjutnya = null;
+                jadwalBayarDate = jt == null
+                    ? '-'
+                    : Formatters.tanggalPanjang(jt);
+                jadwalBayarTitle = payStatus == 'menunggu_verifikasi'
+                    ? 'Menunggu Verifikasi Pembayaran'
+                    : 'Tagihan Lunas';
+              }
+
+              if (payStatus == 'menunggu_verifikasi') {
+                notifikasiList.add(
+                  _TenantNotifItem(
+                    title: 'Pembayaran Menunggu Verifikasi',
+                    subtitle:
+                        '$nominalAsli • Bukti pembayaran sedang diperiksa pemilik kos',
+                    icon: Icons.hourglass_top_rounded,
+                    iconBg: const Color(0xFFFFF0C2),
+                    iconColor: const Color(0xFFB55D00),
+                    route: AppRoutes.tenantBuktiPembayaran,
+                    isUnread: true,
+                  ),
+                );
+              } else {
+                notifikasiList.add(
+                  _TenantNotifItem(
+                    title: 'Pembayaran Terverifikasi',
+                    subtitle: '$nominalAsli • Tagihan periode ini telah lunas',
+                    icon: Icons.check_circle_rounded,
+                    iconBg: const Color(0xFFDCE9D4),
+                    iconColor: const Color(0xFF2E6B3E),
+                    route: AppRoutes.tenantRiwayat,
+                  ),
+                );
+              }
             } else {
-              notifikasiList.add(
-                _TenantNotifItem(
-                  title: statusTagihan == 'terlambat'
-                      ? 'Tagihan Terlambat'
-                      : 'Tagihan Belum Dibayar',
-                  subtitle: '$nominalTagihan • $jatuhTempoText',
-                  icon: Icons.receipt_long_rounded,
-                  iconBg: const Color(0xFFFFE3E1),
-                  iconColor: const Color(0xFFC64A4A),
-                  route: AppRoutes.tenantBuktiPembayaran,
-                  isUnread: true,
-                ),
-              );
+              sudahDibayarPeriodeIni = false;
+              statusPembayaranPeriodeIni = payStatus == 'ditolak'
+                  ? 'ditolak'
+                  : 'belum_bayar';
+              nominalTagihan = nominalAsli;
+              jatuhTempoText = jt == null
+                  ? 'Jatuh Tempo: -'
+                  : 'Jatuh Tempo: ${Formatters.tanggalPanjang(jt)}';
+              infoTagihanSelanjutnya = null;
+              jadwalBayarDate = jt == null ? '-' : Formatters.tanggalPanjang(jt);
+              jadwalBayarTitle = 'Jatuh Tempo Pembayaran';
+
+              if (payStatus == 'ditolak') {
+                notifikasiList.add(
+                  _TenantNotifItem(
+                    title: 'Pembayaran Ditolak',
+                    subtitle: payCatatan != null && payCatatan.isNotEmpty
+                        ? 'Alasan: $payCatatan • Ketuk untuk kirim ulang bukti'
+                        : 'Bukti pembayaran ditolak pemilik kos • Ketuk untuk kirim ulang',
+                    icon: Icons.error_outline_rounded,
+                    iconBg: const Color(0xFFFFE3E1),
+                    iconColor: const Color(0xFFC64A4A),
+                    route: AppRoutes.tenantBuktiPembayaran,
+                    isUnread: true,
+                  ),
+                );
+              } else {
+                notifikasiList.add(
+                  _TenantNotifItem(
+                    title: statusTagihan == 'terlambat'
+                        ? 'Tagihan Terlambat'
+                        : 'Tagihan Belum Dibayar',
+                    subtitle: '$nominalAsli • $jatuhTempoText',
+                    icon: Icons.receipt_long_rounded,
+                    iconBg: const Color(0xFFFFE3E1),
+                    iconColor: const Color(0xFFC64A4A),
+                    route: AppRoutes.tenantBuktiPembayaran,
+                    isUnread: true,
+                  ),
+                );
+              }
             }
           } else {
-            final hargaSewa = Formatters.toNumber(
-              penyewaan['harga_sewa_disepakati'],
-            );
-            final mulai = Formatters.parseDate(penyewaan['tanggal_mulai']);
-            nominalTagihan = Formatters.rupiah(hargaSewa);
-
-            // Cek apakah ada tagihan lunas terbaru
+            // Tidak ada tagihan belum bayar -> cek apakah ada tagihan lunas terbaru
             Map<String, dynamic>? tagihanLunas;
             try {
               tagihanLunas = await client
                   .from('tagihan')
-                  .select('id, periode_mulai, jumlah_tagihan, status')
+                  .select(
+                    'id, periode_mulai, periode_selesai, tanggal_jatuh_tempo, '
+                    'jumlah_tagihan, status',
+                  )
                   .eq('penyewaan_id', penyewaanId)
                   .eq('status', 'lunas')
-                  .order('periode_mulai', ascending: false)
+                  .order('periode_selesai', ascending: false)
                   .limit(1)
                   .maybeSingle();
             } catch (_) {}
 
             if (tagihanLunas != null) {
               final pm = Formatters.parseDate(tagihanLunas['periode_mulai']);
+              final ps = Formatters.parseDate(tagihanLunas['periode_selesai']);
               final periodeLabel = pm != null ? Formatters.bulanTahun(pm) : '';
-              jatuhTempoText = 'Status: Tagihan periode ini sudah lunas';
-              jadwalBayarDate = pm == null ? '-' : Formatters.bulanTahun(pm);
-              jadwalBayarTitle = 'Tagihan Lunas';
+              final nextDate = _hitungTanggalTagihanSelanjutnya(
+                periodeMulai: pm,
+                periodeSelesai: ps,
+                tanggalMulaiSewa: tanggalMulaiSewa,
+              );
+
+              sudahDibayarPeriodeIni = true;
+              statusPembayaranPeriodeIni = 'lunas';
+              nominalTagihan = 'Rp 0';
+              jatuhTempoText = 'Status: Tagihan Bulan Ini Lunas';
+              if (nextDate != null) {
+                infoTagihanSelanjutnya =
+                    'Tagihan selanjutnya: ${Formatters.tanggalPanjang(nextDate)}';
+                jadwalBayarDate = Formatters.tanggalPanjang(nextDate);
+                jadwalBayarTitle = 'Tagihan Berikutnya';
+              } else {
+                infoTagihanSelanjutnya = null;
+                jadwalBayarDate = pm == null ? '-' : Formatters.bulanTahun(pm);
+                jadwalBayarTitle = 'Tagihan Lunas';
+              }
+
               notifikasiList.add(
                 _TenantNotifItem(
                   title: 'Pembayaran Terverifikasi',
@@ -422,20 +543,26 @@ class _DashboardPageState extends State<DashboardPage> {
                   route: AppRoutes.tenantRiwayat,
                 ),
               );
-            } else if (mulai != null) {
-              final due1Month = DateTime(
-                mulai.year,
-                mulai.month + 1,
-                mulai.day,
-              );
-              jatuhTempoText =
-                  'Jatuh Tempo: ${Formatters.tanggalPanjang(due1Month)}';
-              jadwalBayarDate = Formatters.tanggalPanjang(due1Month);
-              jadwalBayarTitle = 'Jatuh Tempo Sewa Kamar $nomorKamar';
             } else {
-              jatuhTempoText = 'Status: Lunas / Belum ada tagihan';
-              jadwalBayarDate = '-';
-              jadwalBayarTitle = 'Belum ada jatuh tempo';
+              final hargaSewa = Formatters.toNumber(
+                penyewaan['harga_sewa_disepakati'],
+              );
+              sudahDibayarPeriodeIni = false;
+              statusPembayaranPeriodeIni = 'belum_bayar';
+              infoTagihanSelanjutnya = null;
+              nominalTagihan = Formatters.rupiah(hargaSewa);
+
+              if (tanggalMulaiSewa != null) {
+                final due1Month = _tambahBulan(tanggalMulaiSewa, 1);
+                jatuhTempoText =
+                    'Jatuh Tempo: ${Formatters.tanggalPanjang(due1Month)}';
+                jadwalBayarDate = Formatters.tanggalPanjang(due1Month);
+                jadwalBayarTitle = 'Jatuh Tempo Sewa Kamar $nomorKamar';
+              } else {
+                jatuhTempoText = 'Status: Lunas / Belum ada tagihan';
+                jadwalBayarDate = '-';
+                jadwalBayarTitle = 'Belum ada jatuh tempo';
+              }
             }
           }
         }
@@ -584,6 +711,9 @@ class _DashboardPageState extends State<DashboardPage> {
         _namaPenghuni = nama.isNotEmpty ? nama.split(' ').first : 'Penghuni';
         _nominalTagihan = nominalTagihan;
         _jatuhTempoText = jatuhTempoText;
+        _sudahDibayarPeriodeIni = sudahDibayarPeriodeIni;
+        _statusPembayaranPeriodeIni = statusPembayaranPeriodeIni;
+        _infoTagihanSelanjutnya = infoTagihanSelanjutnya;
         _nomorKamar = nomorKamar;
         _fasilitasChips = fasilitasChips;
         _fotoKamarUrl = fotoKamarUrl;
@@ -1051,21 +1181,108 @@ class _DashboardPageState extends State<DashboardPage> {
             ),
           ),
           const SizedBox(height: 4),
-          Text(
-            _jatuhTempoText,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-            ),
+          Row(
+            children: [
+              if (_sudahDibayarPeriodeIni) ...[
+                Icon(
+                  _statusPembayaranPeriodeIni == 'menunggu_verifikasi'
+                      ? Icons.hourglass_top_rounded
+                      : Icons.check_circle_rounded,
+                  size: 15,
+                  color: Colors.white,
+                ),
+                const SizedBox(width: 6),
+              ],
+              Expanded(
+                child: Text(
+                  _jatuhTempoText,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
           ),
+          if (_sudahDibayarPeriodeIni && _infoTagihanSelanjutnya != null) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.25),
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.event_repeat_rounded,
+                    size: 16,
+                    color: Colors.white,
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      _infoTagihanSelanjutnya!,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          if (!_sudahDibayarPeriodeIni &&
+              _statusPembayaranPeriodeIni == 'ditolak') ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              decoration: BoxDecoration(
+                color: const Color(0xFFB71C1C).withValues(alpha: 0.35),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.3),
+                ),
+              ),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.error_outline_rounded,
+                    size: 16,
+                    color: Colors.white,
+                  ),
+                  SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      'Pembayaran ditolak — silakan bayar ulang',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 16),
           SizedBox(
             height: 44,
             child: ElevatedButton.icon(
               onPressed: () async {
                 await Navigator.of(context).pushNamed(
-                  AppRoutes.tenantBuktiPembayaran,
+                  _sudahDibayarPeriodeIni
+                      ? AppRoutes.tenantRiwayat
+                      : AppRoutes.tenantBuktiPembayaran,
                 );
                 if (mounted) _muatDataDashboard();
               },
@@ -1077,10 +1294,20 @@ class _DashboardPageState extends State<DashboardPage> {
                   borderRadius: BorderRadius.circular(24),
                 ),
               ),
-              icon: const Icon(Icons.payment_rounded, size: 18),
-              label: const Text(
-                'Bayar Sekarang',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+              icon: Icon(
+                _sudahDibayarPeriodeIni
+                    ? Icons.history_rounded
+                    : Icons.payment_rounded,
+                size: 18,
+              ),
+              label: Text(
+                _sudahDibayarPeriodeIni
+                    ? 'Lihat History Pembayaran'
+                    : 'Bayar Sekarang',
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
           ),

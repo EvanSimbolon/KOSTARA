@@ -542,9 +542,9 @@ class _TambahKamarPageState extends State<TambahKamarPage> {
             decoration: InputDecoration(
               hintText: availableJenis.isEmpty
                   ? (_daftarJenisFasilitas.isEmpty
-                      ? 'Belum ada master fasilitas'
+                      ? 'Belum ada fasilitas terdaftar'
                       : 'Semua fasilitas sudah dipilih')
-                  : 'Pilih fasilitas untuk ditambahkan',
+                  : 'Pilih fasilitas dari daftar',
               filled: true,
               fillColor: Colors.white,
               border: OutlineInputBorder(

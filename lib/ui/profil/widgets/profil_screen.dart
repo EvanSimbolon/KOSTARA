@@ -96,6 +96,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
             child: const Text('Batal'),
           ),
           TextButton(
+            style: TextButton.styleFrom(foregroundColor: redLogout),
             onPressed: () async {
               final navigator = Navigator.of(context);
               navigator.pop();
@@ -108,7 +109,13 @@ class _ProfilScreenState extends State<ProfilScreen> {
                 (route) => false,
               );
             },
-            child: const Text('Keluar', style: TextStyle(color: redLogout)),
+            child: const Text(
+              'Keluar',
+              style: TextStyle(
+                color: redLogout,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ),
         ],
       ),
@@ -265,24 +272,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
                 ),
               ),
               const SizedBox(height: 40),
-              SizedBox(
-                width: 120,
-                height: 36,
-                child: ElevatedButton(
-                  onPressed: () => konfirmasiKeluar(context),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: redLogout,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                  ),
-                  child: const Text(
-                    'Keluar',
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
-                  ),
-                ),
-              ),
+              LogoutButton(onPressed: () => konfirmasiKeluar(context)),
               const SizedBox(height: 24),
             ],
           ),

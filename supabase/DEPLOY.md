@@ -26,6 +26,7 @@ Proyek: `https://cbvhufmufcredviwguko.supabase.co`
    - `supabase/migrations/20261127000000_login_penghuni_no_hp.sql`
    - `supabase/migrations/20261130000000_hardening_rls_tagihan_dan_undangan.sql`
    - `supabase/migrations/20261201000000_fix_issues_7_to_11.sql`
+   - `supabase/migrations/20261201000001_fasilitas_delete_dan_keluhan_foto_selesai.sql`
 3. Klik **Run** untuk setiap file.
 
 Migrasi `20261112000000` menambah kolom `nama_tujuan`, `kamar_id`, dan

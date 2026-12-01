@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:belajar_dart/data/services/auth_service.dart';
 import 'package:belajar_dart/routing/app_routes.dart';
 import 'package:belajar_dart/ui/core/themes/app_colors.dart';
+import 'package:belajar_dart/ui/core/ui/common_widgets.dart';
 import 'package:belajar_dart/ui/profil/view_models/profil_view_model.dart';
 
 class ProfilPage extends StatefulWidget {
@@ -233,31 +234,12 @@ class _ProfilPageState extends State<ProfilPage> {
                       Navigator.of(context).pushNamed(AppRoutes.pengaturan),
                 ),
                 Positioned(
-                  left: 138,
-                  top: 489,
-                  child: SizedBox(
-                    width: 150,
-                    height: 30,
-                    child: ElevatedButton(
+                  left: 0,
+                  right: 0,
+                  top: 485,
+                  child: Center(
+                    child: LogoutButton(
                       onPressed: () => _konfirmasiKeluar(context),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: redLogout,
-                        foregroundColor: Colors.white,
-                        padding: EdgeInsets.zero,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                      child: const Text(
-                        'Keluar',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 13,
-                          fontFamily: 'Inter',
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
                     ),
                   ),
                 ),
@@ -282,6 +264,7 @@ class _ProfilPageState extends State<ProfilPage> {
             child: const Text('Batal'),
           ),
           TextButton(
+            style: TextButton.styleFrom(foregroundColor: redLogout),
             onPressed: () async {
               final navigator = Navigator.of(context);
               Navigator.pop(dialogContext);
@@ -294,7 +277,13 @@ class _ProfilPageState extends State<ProfilPage> {
                 (route) => false,
               );
             },
-            child: const Text('Keluar', style: TextStyle(color: redLogout)),
+            child: const Text(
+              'Keluar',
+              style: TextStyle(
+                color: redLogout,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ),
         ],
       ),

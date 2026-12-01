@@ -5,6 +5,8 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:belajar_dart/ui/core/motion/kostara_motion.dart';
+
 import '../../../data/services/maintenance_service.dart';
 import '../../../domain/models/supabase_maintenance_model.dart';
 
@@ -176,6 +178,32 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
         }
       }
 
+      final fotoProfilByPelapor = <String, String>{};
+      final allPelaporIds = <String>{
+        ...pelaporDiKosPemilik,
+        for (final raw in rows)
+          if ((raw as Map)['pelapor_id'] != null)
+            raw['pelapor_id'].toString(),
+      }..removeWhere((id) => id.isEmpty);
+      if (allPelaporIds.isNotEmpty) {
+        try {
+          final profilRows = await _supabase
+              .from('profil_pengguna')
+              .select('pengguna_id, foto_url')
+              .inFilter('pengguna_id', allPelaporIds.toList());
+          for (final raw in profilRows) {
+            final pRow = Map<String, dynamic>.from(raw as Map);
+            final uid = pRow['pengguna_id']?.toString();
+            final url = pRow['foto_url']?.toString().trim();
+            if (uid != null && url != null && url.isNotEmpty) {
+              fotoProfilByPelapor[uid] = url;
+            }
+          }
+        } catch (e) {
+          debugPrint('AdminKeluhanScreen profil_pengguna lookup: $e');
+        }
+      }
+
       final parsed = <Map<String, dynamic>>[];
       for (final raw in rows) {
         final row = Map<String, dynamic>.from(raw as Map);
@@ -208,6 +236,7 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
           'deskripsi': row['deskripsi']?.toString() ?? '-',
           'status': (row['status']?.toString() ?? 'dilaporkan').toLowerCase(),
           'pelapor': pengguna?['nama_lengkap']?.toString() ?? 'Penghuni',
+          'pelapor_foto_url': fotoProfilByPelapor[pelaporId],
           'kamar_id': kamarId,
           'kamar': nomorKamar,
           'fasilitas': fasilitasNama,
@@ -310,78 +339,17 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
     }
   }
 
-  void _tampilkanPilihanStatus(Map<String, dynamic> item) {
+  void _pilihStatusDariDropdown(Map<String, dynamic> item, String statusBaru) {
     if (_isUpdatingStatus) return;
     final statusSaatIni = item['status'] as String;
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: const Color(0xFFFFFBF3),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Ubah Status Keluhan',
-                style: GoogleFonts.inter(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: const Color(0xFF4A3427),
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                '${item['judul']} • Kamar ${item['kamar']}',
-                style: GoogleFonts.inter(fontSize: 12, color: Colors.black54),
-              ),
-              const SizedBox(height: 12),
-              for (final st in ['dilaporkan', 'diproses', 'selesai'])
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(
-                    st == statusSaatIni
-                        ? Icons.radio_button_checked
-                        : Icons.radio_button_unchecked,
-                    color: _warnaStatus(st),
-                  ),
-                  title: Text(
-                    _labelStatus(st),
-                    style: GoogleFonts.inter(fontWeight: FontWeight.w600),
-                  ),
-                  subtitle: st == 'selesai'
-                      ? Text(
-                          'Wajib unggah foto bukti penyelesaian',
-                          style: GoogleFonts.inter(
-                            fontSize: 11,
-                            color: const Color(0xFF2E8B57),
-                          ),
-                        )
-                      : null,
-                  onTap: () {
-                    Navigator.pop(ctx);
-                    if (st == 'selesai') {
-                      if (st != statusSaatIni ||
-                          (item['foto_selesai_url'] as String?)
-                                  ?.trim()
-                                  .isNotEmpty !=
-                              true) {
-                        _tampilkanDialogFotoSelesai(item);
-                      }
-                    } else if (st != statusSaatIni) {
-                      _ubahStatus(item, st);
-                    }
-                  },
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
+    if (statusBaru == 'selesai') {
+      if (statusBaru != statusSaatIni ||
+          (item['foto_selesai_url'] as String?)?.trim().isNotEmpty != true) {
+        _tampilkanDialogFotoSelesai(item);
+      }
+    } else if (statusBaru != statusSaatIni) {
+      _ubahStatus(item, statusBaru);
+    }
   }
 
   String _ekstensiDariNama(String nama) {
@@ -900,19 +868,28 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
         children: [
           Container(
             width: double.infinity,
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
                 colors: [Color(0xFFFFB22C), Color(0xFF854836)],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
-              borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
+              borderRadius: const BorderRadius.vertical(
+                bottom: Radius.circular(28),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF854836).withValues(alpha: 0.24),
+                  blurRadius: 12,
+                  offset: const Offset(0, 5),
+                ),
+              ],
             ),
             padding: EdgeInsets.only(
               top: statusBarHeight + 10,
               left: 12,
               right: 16,
-              bottom: 20,
+              bottom: 18,
             ),
             child: Row(
               children: [
@@ -925,18 +902,35 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
                   ),
                 ),
                 const SizedBox(width: 4),
-                Text(
-                  'Daftar Keluhan',
-                  style: GoogleFonts.inter(
-                    color: Colors.white,
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Daftar Keluhan',
+                        style: GoogleFonts.inter(
+                          color: Colors.white,
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${_items.length} laporan penghuni',
+                        style: GoogleFonts.inter(
+                          color: Colors.white.withValues(alpha: 0.88),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                const Spacer(),
                 IconButton(
                   onPressed: _muatKeluhan,
-                  icon: const Icon(Icons.refresh, color: Colors.white),
+                  tooltip: 'Muat ulang',
+                  icon: const Icon(Icons.refresh_rounded, color: Colors.white),
                 ),
               ],
             ),
@@ -948,35 +942,43 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
             child: Row(
               children: _filters.map((filter) {
                 final selected = _selectedFilter == filter;
+                final count = filter == 'Semua'
+                    ? _items.length
+                    : _items.where((e) => e['status'] == filter).length;
                 final label = filter == 'Semua'
                     ? 'Semua'
                     : _labelStatus(filter);
                 return Padding(
                   padding: const EdgeInsets.only(right: 8),
-                  child: GestureDetector(
-                    onTap: () => setState(() => _selectedFilter = filter),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: selected
-                            ? const Color(0xFF854836)
-                            : const Color(0xFFFFF0D4),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: const Color(0xFF854836).withValues(alpha: 0.4),
+                  child: KostaraPressable(
+                    pressedScale: 0.96,
+                    child: GestureDetector(
+                      onTap: () => setState(() => _selectedFilter = filter),
+                      child: AnimatedContainer(
+                        duration: KostaraMotion.resolveDuration(
+                          context,
+                          const Duration(milliseconds: 180),
                         ),
-                      ),
-                      child: Text(
-                        label,
-                        style: GoogleFonts.inter(
+                        curve: KostaraMotion.standard,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 9,
+                        ),
+                        decoration: BoxDecoration(
                           color: selected
-                              ? Colors.white
-                              : const Color(0xFF4A3427),
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
+                              ? const Color(0xFF854836)
+                              : const Color(0xFFFFF0D4),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          '$label ($count)',
+                          style: GoogleFonts.inter(
+                            color: selected
+                                ? Colors.white
+                                : const Color(0xFF4A3427),
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     ),
@@ -1025,281 +1027,369 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
     );
   }
 
-  Widget _buildKeluhanCard(Map<String, dynamic> item) {
-    final status = item['status'] as String;
-    return InkWell(
-      onTap: () => _tampilkanPilihanStatus(item),
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: const Color(0xFFFFFBF3),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFDEC9A4), width: 1.2),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+  Widget _buildAvatarBubble({
+    required Widget child,
+    Color backgroundColor = const Color(0xFFFFF0D4),
+  }) {
+    return Container(
+      width: 28,
+      height: 28,
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        shape: BoxShape.circle,
+        border: Border.all(color: Colors.white, width: 2),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: child,
+    );
+  }
+
+  Widget _buildPhotoThumb({
+    required String imageUrl,
+    required String label,
+    required Color badgeColor,
+  }) {
+    return Expanded(
+      child: KostaraPressable(
+        pressedScale: 0.98,
+        child: GestureDetector(
+          onTap: () => _tampilkanFotoKeluhan(imageUrl),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Stack(
+              alignment: Alignment.bottomLeft,
               children: [
-                Expanded(
-                  child: Text(
-                    item['judul'] as String,
-                    style: GoogleFonts.inter(
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                      color: const Color(0xFF2B1810),
+                Image.network(
+                  imageUrl,
+                  height: 112,
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => Container(
+                    height: 84,
+                    color: const Color(0xFFF3E7CF),
+                    alignment: Alignment.center,
+                    child: const Text(
+                      'Foto gagal dimuat',
+                      style: TextStyle(fontSize: 11, color: Colors.black54),
                     ),
                   ),
                 ),
                 Container(
+                  margin: const EdgeInsets.all(6),
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
+                    horizontal: 7,
+                    vertical: 3,
                   ),
                   decoration: BoxDecoration(
-                    color: _bgStatus(status),
+                    color: badgeColor.withValues(alpha: 0.88),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: Text(
-                    _labelStatus(status),
-                    style: GoogleFonts.inter(
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                      color: _warnaStatus(status),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 12,
-              runSpacing: 4,
-              children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.meeting_room_outlined,
-                      size: 14,
-                      color: Color(0xFF854836),
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      'Kamar ${item['kamar']}',
-                      style: GoogleFonts.inter(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: const Color(0xFF854836),
-                      ),
-                    ),
-                  ],
-                ),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.build_outlined,
-                      size: 14,
-                      color: Color(0xFFC07F00),
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      'Fasilitas: ${item['fasilitas']}',
-                      style: GoogleFonts.inter(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: const Color(0xFFC07F00),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              item['deskripsi'] as String,
-              style: GoogleFonts.inter(
-                fontSize: 13,
-                color: const Color(0xFF3A2D28),
-              ),
-            ),
-            if ((item['foto_url'] as String?)?.trim().isNotEmpty == true) ...[
-              const SizedBox(height: 10),
-              Text(
-                'Foto Keluhan',
-                style: GoogleFonts.inter(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: const Color(0xFF854836),
-                ),
-              ),
-              const SizedBox(height: 6),
-              GestureDetector(
-                onTap: () => _tampilkanFotoKeluhan(item['foto_url'] as String),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: Stack(
-                    alignment: Alignment.bottomRight,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Image.network(
-                        item['foto_url'] as String,
-                        height: 140,
-                        width: double.infinity,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => Container(
-                          height: 80,
-                          color: const Color(0xFFF3E7CF),
-                          alignment: Alignment.center,
-                          child: const Text(
-                            'Foto keluhan gagal dimuat',
-                            style: TextStyle(fontSize: 11, color: Colors.black54),
-                          ),
-                        ),
+                      const Icon(
+                        Icons.zoom_in_rounded,
+                        color: Colors.white,
+                        size: 12,
                       ),
-                      Container(
-                        margin: const EdgeInsets.all(8),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.65),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.zoom_in, color: Colors.white, size: 14),
-                            SizedBox(width: 4),
-                            Text(
-                              'Perbesar',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 10,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                     ],
                   ),
                 ),
-              ),
-            ],
-            if ((item['foto_selesai_url'] as String?)?.trim().isNotEmpty ==
-                true) ...[
-              const SizedBox(height: 10),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFD9F3DF),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildKeluhanCard(Map<String, dynamic> item) {
+    final status = item['status'] as String;
+    final pelapor = (item['pelapor'] as String? ?? 'Penghuni').trim();
+    final pelaporFotoUrl =
+        (item['pelapor_foto_url'] as String?)?.trim() ?? '';
+    final initial = pelapor.isNotEmpty ? pelapor[0].toUpperCase() : 'P';
+    final fotoUrl = (item['foto_url'] as String?)?.trim() ?? '';
+    final fotoSelesaiUrl = (item['foto_selesai_url'] as String?)?.trim() ?? '';
+    final dilaporkan = item['dilaporkan_pada'] as String? ?? '';
+    final diselesaikan = item['diselesaikan_pada'] as String? ?? '';
+    final tanggalBaris = (status == 'selesai' && diselesaikan.isNotEmpty)
+        ? '${_formatTanggal(dilaporkan)} – ${_formatTanggal(diselesaikan)}'
+        : 'Dilaporkan ${_formatTanggal(dilaporkan)}';
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFFBF3),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFDEC9A4), width: 1.1),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.045),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Baris Atas: Judul + Rentang Tanggal di kiri, Arrow Dropdown Status di kanan
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(
-                      Icons.verified_rounded,
-                      size: 14,
-                      color: Color(0xFF2E8B57),
-                    ),
-                    const SizedBox(width: 4),
                     Text(
-                      'Bukti Penyelesaian Admin',
+                      item['judul'] as String,
                       style: GoogleFonts.inter(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: const Color(0xFF2E8B57),
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: const Color(0xFF2B1810),
+                        letterSpacing: -0.2,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      tanggalBaris,
+                      style: GoogleFonts.inter(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w500,
+                        color: const Color(0xFF7D6A58),
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 6),
-              GestureDetector(
-                onTap: () =>
-                    _tampilkanFotoKeluhan(item['foto_selesai_url'] as String),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: Stack(
-                    alignment: Alignment.bottomRight,
-                    children: [
-                      Image.network(
-                        item['foto_selesai_url'] as String,
-                        height: 140,
-                        width: double.infinity,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => Container(
-                          height: 80,
-                          color: const Color(0xFFE7F5EB),
-                          alignment: Alignment.center,
-                          child: const Text(
-                            'Foto bukti penyelesaian gagal dimuat',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: Colors.black54,
+              const SizedBox(width: 10),
+              // Khusus Admin: arrow dropdown memicu pemilihan status keluhan
+              PopupMenuButton<String>(
+                enabled: !_isUpdatingStatus,
+                tooltip: 'Ubah status keluhan',
+                color: const Color(0xFFFFFCF5),
+                elevation: 6,
+                offset: const Offset(0, 42),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  side: const BorderSide(color: Color(0xFFDEC9A4)),
+                ),
+                onSelected: (st) => _pilihStatusDariDropdown(item, st),
+                itemBuilder: (ctx) => [
+                  for (final st in ['dilaporkan', 'diproses', 'selesai'])
+                    PopupMenuItem<String>(
+                      value: st,
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 9,
+                            height: 9,
+                            decoration: BoxDecoration(
+                              color: _warnaStatus(st),
+                              shape: BoxShape.circle,
                             ),
                           ),
-                        ),
-                      ),
-                      Container(
-                        margin: const EdgeInsets.all(8),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF2E8B57).withValues(alpha: 0.85),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.zoom_in, color: Colors.white, size: 14),
-                            SizedBox(width: 4),
-                            Text(
-                              'Perbesar',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 10,
-                                fontWeight: FontWeight.w600,
-                              ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  _labelStatus(st),
+                                  style: GoogleFonts.inter(
+                                    fontSize: 13,
+                                    fontWeight: st == status
+                                        ? FontWeight.w700
+                                        : FontWeight.w600,
+                                    color: const Color(0xFF2B1810),
+                                  ),
+                                ),
+                                if (st == 'selesai')
+                                  Text(
+                                    'Wajib foto bukti',
+                                    style: GoogleFonts.inter(
+                                      fontSize: 10.5,
+                                      color: const Color(0xFF2E8B57),
+                                    ),
+                                  ),
+                              ],
                             ),
-                          ],
-                        ),
+                          ),
+                          if (st == status)
+                            Icon(
+                              Icons.check_rounded,
+                              size: 16,
+                              color: _warnaStatus(st),
+                            ),
+                        ],
                       ),
-                    ],
+                    ),
+                ],
+                child: KostaraPressable(
+                  pressedScale: 0.92,
+                  child: Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.05),
+                          blurRadius: 6,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    child: const Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      color: Color(0xFF4A3427),
+                      size: 21,
+                    ),
                   ),
                 ),
               ),
             ],
-            const SizedBox(height: 8),
-            Row(
+          ),
+          const SizedBox(height: 12),
+          // Pill putih tanpa outline: cukup foto profil + nama akun penghuni
+          Container(
+            padding: const EdgeInsets.fromLTRB(4, 4, 12, 4),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(99),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Expanded(
-                  child: Text(
-                    '${item['pelapor']} • ${_formatTanggal(item['dilaporkan_pada'] as String)}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.inter(fontSize: 11, color: Colors.black54),
-                  ),
+                _buildAvatarBubble(
+                  backgroundColor: const Color(0xFFFFE5B4),
+                  child: pelaporFotoUrl.isNotEmpty
+                      ? Image.network(
+                          pelaporFotoUrl,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => Center(
+                            child: Text(
+                              initial,
+                              style: GoogleFonts.inter(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                                color: const Color(0xFF854836),
+                              ),
+                            ),
+                          ),
+                        )
+                      : Center(
+                          child: Text(
+                            initial,
+                            style: GoogleFonts.inter(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: const Color(0xFF854836),
+                            ),
+                          ),
+                        ),
                 ),
                 const SizedBox(width: 8),
-                Text(
-                  'Ketuk untuk ubah status',
-                  style: GoogleFonts.inter(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w600,
-                    color: const Color(0xFF854836),
+                Flexible(
+                  child: Text(
+                    pelapor,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: const Color(0xFF5D4D42),
+                    ),
                   ),
                 ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            item['deskripsi'] as String,
+            style: GoogleFonts.inter(
+              fontSize: 13,
+              color: const Color(0xFF3A2D28),
+              height: 1.4,
+            ),
+          ),
+          if (fotoUrl.isNotEmpty || fotoSelesaiUrl.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                if (fotoUrl.isNotEmpty)
+                  _buildPhotoThumb(
+                    imageUrl: fotoUrl,
+                    label: 'Foto Keluhan',
+                    badgeColor: const Color(0xFF4A3427),
+                  ),
+                if (fotoUrl.isNotEmpty && fotoSelesaiUrl.isNotEmpty)
+                  const SizedBox(width: 10),
+                if (fotoSelesaiUrl.isNotEmpty)
+                  _buildPhotoThumb(
+                    imageUrl: fotoSelesaiUrl,
+                    label: 'Bukti Selesai',
+                    badgeColor: const Color(0xFF2E8B57),
+                  ),
               ],
             ),
           ],
-        ),
+          const SizedBox(height: 14),
+          // Baris Bawah: Kamar & Fasilitas di kiri, Pill Status lembut di kanan
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Kamar ${item['kamar']} • ${item['fasilitas']}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w500,
+                    color: const Color(0xFF7D6A58),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: _bgStatus(status),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: Text(
+                  _labelStatus(status),
+                  style: GoogleFonts.inter(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: _warnaStatus(status),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

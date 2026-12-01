@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:belajar_dart/data/services/auth_service.dart';
 import 'package:belajar_dart/routing/app_routes.dart';
+import 'package:belajar_dart/ui/core/motion/kostara_motion.dart';
 import 'package:belajar_dart/ui/core/themes/app_colors.dart';
 import 'package:belajar_dart/ui/core/ui/common_widgets.dart';
 import 'package:belajar_dart/ui/profil/view_models/profil_view_model.dart';
@@ -23,6 +24,13 @@ class ProfilScreen extends StatefulWidget {
 }
 
 class _ProfilScreenState extends State<ProfilScreen> {
+  static const Color _headerBrown = Color(0xFF854836);
+  static const Color _primaryText = Color(0xFF4C3D3D);
+  static const Color _accentText = Color(0xFFC07F00);
+  static const Color _cardBackground = Color(0xFFFFFCF5);
+  static const Color _cardBorder = Color(0xFFDEC8A3);
+  static const Color _avatarBackground = Color(0xFFF3E4D2);
+
   final ProfilViewModel _viewModel = ProfilViewModel();
 
   @override
@@ -43,46 +51,99 @@ class _ProfilScreenState extends State<ProfilScreen> {
     super.dispose();
   }
 
-  Widget infoRow(IconData icon, String label, String value) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 4),
-    child: Row(
-      children: [
-        Icon(icon, size: 14),
-        const SizedBox(width: 6),
-        Text(
-          label,
-          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
-        ),
-        const Spacer(),
-        Flexible(
-          child: Text(
-            value,
-            textAlign: TextAlign.right,
-            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
-          ),
-        ),
-      ],
-    ),
-  );
-
-  Widget menuRow(IconData icon, String label, VoidCallback onTap) => InkWell(
-    onTap: onTap,
-    child: Padding(
+  Widget _buildInfoRow({
+    required IconData icon,
+    required String label,
+    required String value,
+  }) {
+    return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 14),
-          const SizedBox(width: 6),
-          Text(
-            label,
-            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(icon, size: 16, color: _primaryText),
           ),
-          const Spacer(),
-          const Icon(Icons.chevron_right, size: 18),
+          const SizedBox(width: 10),
+          SizedBox(
+            width: 102,
+            child: Text(
+              label,
+              style: const TextStyle(
+                color: _primaryText,
+                fontSize: 13,
+                fontFamily: 'Inter',
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              value,
+              textAlign: TextAlign.right,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: _primaryText,
+                fontSize: 13,
+                fontFamily: 'Inter',
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
         ],
       ),
-    ),
-  );
+    );
+  }
+
+  Widget _buildMenuRow({
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return KostaraPressable(
+      pressedScale: 0.98,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+          child: Row(
+            children: [
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFF0D4),
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: Icon(icon, size: 17, color: _headerBrown),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  label,
+                  style: const TextStyle(
+                    color: _primaryText,
+                    fontSize: 13.5,
+                    fontFamily: 'Inter',
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              const Icon(
+                Icons.chevron_right_rounded,
+                size: 22,
+                color: _primaryText,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   void konfirmasiKeluar(BuildContext context) {
     showDialog(
@@ -125,51 +186,33 @@ class _ProfilScreenState extends State<ProfilScreen> {
   @override
   Widget build(BuildContext context) {
     final profil = _viewModel.profil;
+    final fotoUrl = profil.fotoUrl?.trim();
 
-    return Stack(
-      children: [
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final s = constraints.maxWidth / 343;
-            return ClipRect(
-              child: SizedBox(
-                height: 190 * s,
-                width: double.infinity,
-                child: Stack(
-                  children: [
-                    Container(color: profileBrown),
-                    Positioned(
-                      left: -110 * s,
-                      top: -110 * s,
-                      child: Container(
-                        width: 280 * s,
-                        height: 150 * s,
-                        decoration: const BoxDecoration(
-                          color: orange,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      left: 215 * s,
-                      top: -162 * s,
-                      child: Container(
-                        width: 304 * s,
-                        height: 304 * s,
-                        decoration: const BoxDecoration(
-                          color: orange,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+    return SingleChildScrollView(
+      child: Stack(
+        children: [
+          Container(
+            width: double.infinity,
+            height: 172,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFFDF871F), _headerBrown],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
               ),
-            );
-          },
-        ),
-        SingleChildScrollView(
-          child: Column(
+              borderRadius: const BorderRadius.vertical(
+                bottom: Radius.circular(28),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: _headerBrown.withValues(alpha: 0.24),
+                  blurRadius: 12,
+                  offset: const Offset(0, 5),
+                ),
+              ],
+            ),
+          ),
+          Column(
             children: [
               Align(
                 alignment: Alignment.centerLeft,
@@ -179,105 +222,173 @@ class _ProfilScreenState extends State<ProfilScreen> {
                   color: Colors.white,
                 ),
               ),
-              const SizedBox(height: 20),
-              Container(
-                width: double.infinity,
-                margin: const EdgeInsets.symmetric(horizontal: 24),
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: cardCream,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFE3CFA3), width: 3),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.15),
-                      blurRadius: 8,
-                      offset: const Offset(0, 3),
-                    ),
-                  ],
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              const SizedBox(height: 52),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  alignment: Alignment.topCenter,
                   children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 40,
-                          height: 40,
-                          clipBehavior: Clip.antiAlias,
-                          decoration: const BoxDecoration(
-                            color: profilPict,
-                            shape: BoxShape.circle,
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.fromLTRB(20, 48, 20, 16),
+                      decoration: BoxDecoration(
+                        color: _cardBackground,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: _cardBorder, width: 1.1),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.08),
+                            blurRadius: 12,
+                            offset: const Offset(0, 4),
                           ),
-                          child: profil.fotoUrl == null
+                        ],
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            profil.nama,
+                            textAlign: TextAlign.center,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: _primaryText,
+                              fontSize: 18,
+                              fontFamily: 'Inter',
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Center(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFFF0D4),
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(
+                                  color: _accentText.withValues(alpha: 0.3),
+                                ),
+                              ),
+                              child: const Text(
+                                'Penghuni',
+                                style: TextStyle(
+                                  color: _accentText,
+                                  fontSize: 11.5,
+                                  fontFamily: 'Inter',
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 18),
+                          const Divider(color: _cardBorder, height: 1),
+                          const SizedBox(height: 12),
+                          _buildInfoRow(
+                            icon: Icons.email_outlined,
+                            label: 'Email',
+                            value: profil.email,
+                          ),
+                          _buildInfoRow(
+                            icon: Icons.phone_outlined,
+                            label: 'No. Telepon',
+                            value: profil.telp,
+                          ),
+                          _buildInfoRow(
+                            icon: Icons.meeting_room_outlined,
+                            label: 'Nomor Kamar',
+                            value: profil.kamar,
+                          ),
+                          if (_viewModel.errorMessage != null)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: Text(
+                                _viewModel.errorMessage!,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: redLogout,
+                                  fontFamily: 'Inter',
+                                ),
+                              ),
+                            ),
+                          const SizedBox(height: 12),
+                          const Divider(color: _cardBorder, height: 1),
+                          const SizedBox(height: 4),
+                          _buildMenuRow(
+                            icon: Icons.person_outline,
+                            label: 'Ubah Profil',
+                            onTap: widget.onUbahProfil,
+                          ),
+                          _buildMenuRow(
+                            icon: Icons.settings_outlined,
+                            label: 'Pengaturan',
+                            onTap: widget.onPengaturan,
+                          ),
+                        ],
+                      ),
+                    ),
+                    Positioned(
+                      top: -38,
+                      child: Container(
+                        width: 76,
+                        height: 76,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: _avatarBackground,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: _accentText,
+                            width: 2.5,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.12),
+                              blurRadius: 8,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
+                        ),
+                        child: ClipOval(
+                          child: (fotoUrl == null || fotoUrl.isEmpty)
                               ? const Icon(
                                   Icons.person,
-                                  color: Colors.white,
-                                  size: 28,
+                                  size: 40,
+                                  color: _accentText,
                                 )
                               : Image.network(
-                                  profil.fotoUrl!,
+                                  fotoUrl,
+                                  width: 76,
+                                  height: 76,
                                   fit: BoxFit.cover,
                                   errorBuilder: (_, _, _) => const Icon(
                                     Icons.person,
-                                    color: Colors.white,
-                                    size: 28,
+                                    size: 40,
+                                    color: _accentText,
                                   ),
                                 ),
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                profil.nama,
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              const Text(
-                                'Penghuni',
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.bold,
-                                  color: profilPict,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 18),
-                    infoRow(Icons.email, 'Email', profil.email),
-                    infoRow(Icons.phone, 'No. Telepon', profil.telp),
-                    infoRow(Icons.home_outlined, 'Nomor Kamar', profil.kamar),
-                    if (_viewModel.errorMessage != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: Text(
-                          _viewModel.errorMessage!,
-                          style: const TextStyle(
-                            fontSize: 10,
-                            color: redLogout,
-                          ),
-                        ),
                       ),
-                    const SizedBox(height: 8),
-                    menuRow(Icons.person, 'Ubah Profil', widget.onUbahProfil),
-                    menuRow(Icons.settings, 'Pengaturan', widget.onPengaturan),
+                    ),
                   ],
                 ),
               ),
-              const SizedBox(height: 40),
-              LogoutButton(onPressed: () => konfirmasiKeluar(context)),
+              const SizedBox(height: 28),
+              Center(
+                child: KostaraPressable(
+                  pressedScale: 0.97,
+                  child: LogoutButton(
+                    onPressed: () => konfirmasiKeluar(context),
+                  ),
+                ),
+              ),
               const SizedBox(height: 24),
             ],
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

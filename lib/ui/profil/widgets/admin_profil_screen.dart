@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:belajar_dart/data/services/auth_service.dart';
 import 'package:belajar_dart/routing/app_routes.dart';
+import 'package:belajar_dart/ui/core/motion/kostara_motion.dart';
 import 'package:belajar_dart/ui/core/themes/app_colors.dart';
 import 'package:belajar_dart/ui/core/ui/common_widgets.dart';
 import 'package:belajar_dart/ui/core/ui/floating_bottom_nav.dart';
@@ -78,8 +79,24 @@ class _ProfilPageState extends State<ProfilPage> {
           children: [
             Container(
               width: double.infinity,
-              height: topPadding + 170,
-              color: _headerBrown,
+              height: topPadding + 178,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFFDF871F), _headerBrown],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: const BorderRadius.vertical(
+                  bottom: Radius.circular(28),
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: _headerBrown.withValues(alpha: 0.24),
+                    blurRadius: 12,
+                    offset: const Offset(0, 5),
+                  ),
+                ],
+              ),
             ),
             SafeArea(
               bottom: false,
@@ -125,15 +142,15 @@ class _ProfilPageState extends State<ProfilPage> {
                       children: [
                         Container(
                           width: double.infinity,
-                          padding: const EdgeInsets.fromLTRB(20, 48, 20, 14),
+                          padding: const EdgeInsets.fromLTRB(20, 48, 20, 16),
                           decoration: BoxDecoration(
                             color: _cardBackground,
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: _cardBorder),
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: _cardBorder, width: 1.1),
                             boxShadow: [
                               BoxShadow(
                                 color: Colors.black.withValues(alpha: 0.08),
-                                blurRadius: 10,
+                                blurRadius: 12,
                                 offset: const Offset(0, 4),
                               ),
                             ],
@@ -148,20 +165,34 @@ class _ProfilPageState extends State<ProfilPage> {
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                   color: _primaryText,
-                                  fontSize: 17,
+                                  fontSize: 18,
                                   fontFamily: 'Inter',
                                   fontWeight: FontWeight.w800,
                                 ),
                               ),
-                              const SizedBox(height: 4),
-                              const Text(
-                                'Admin',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: _accentText,
-                                  fontSize: 12,
-                                  fontFamily: 'Inter',
-                                  fontWeight: FontWeight.w700,
+                              const SizedBox(height: 6),
+                              Center(
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFFFF0D4),
+                                    borderRadius: BorderRadius.circular(20),
+                                    border: Border.all(
+                                      color: _accentText.withValues(alpha: 0.3),
+                                    ),
+                                  ),
+                                  child: const Text(
+                                    'Admin · Pemilik',
+                                    style: TextStyle(
+                                      color: _accentText,
+                                      fontSize: 11.5,
+                                      fontFamily: 'Inter',
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
                                 ),
                               ),
                               const SizedBox(height: 18),
@@ -264,8 +295,11 @@ class _ProfilPageState extends State<ProfilPage> {
                   ),
                   const SizedBox(height: 28),
                   Center(
-                    child: LogoutButton(
-                      onPressed: () => _konfirmasiKeluar(context),
+                    child: KostaraPressable(
+                      pressedScale: 0.97,
+                      child: LogoutButton(
+                        onPressed: () => _konfirmasiKeluar(context),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 24),
@@ -379,28 +413,43 @@ class _ProfilPageState extends State<ProfilPage> {
     required String label,
     VoidCallback? onTap,
   }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-        child: Row(
-          children: [
-            Icon(icon, size: 18, color: _primaryText),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                label,
-                style: const TextStyle(
-                  color: _primaryText,
-                  fontSize: 13,
-                  fontFamily: 'Inter',
-                  fontWeight: FontWeight.w700,
+    return KostaraPressable(
+      pressedScale: 0.98,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+          child: Row(
+            children: [
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFF0D4),
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: Icon(icon, size: 17, color: _headerBrown),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  label,
+                  style: const TextStyle(
+                    color: _primaryText,
+                    fontSize: 13.5,
+                    fontFamily: 'Inter',
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
-            ),
-            const Icon(Icons.chevron_right, size: 22, color: _primaryText),
-          ],
+              const Icon(
+                Icons.chevron_right_rounded,
+                size: 22,
+                color: _primaryText,
+              ),
+            ],
+          ),
         ),
       ),
     );

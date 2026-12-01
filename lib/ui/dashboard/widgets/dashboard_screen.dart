@@ -3,7 +3,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:belajar_dart/data/services/supabase_service.dart';
 import 'package:belajar_dart/routing/app_routes.dart';
+import 'package:belajar_dart/ui/core/motion/kostara_motion.dart';
 import 'package:belajar_dart/ui/core/ui/floating_bottom_nav.dart';
+import 'package:belajar_dart/ui/core/ui/kostara_notification_button.dart';
 import 'package:belajar_dart/utils/formatters.dart';
 
 class _TenantNotifItem {
@@ -786,11 +788,22 @@ class _DashboardPageState extends State<DashboardPage> {
       ),
       builder: (ctx) => SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFD8C5A5),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+              ),
               Row(
                 children: [
                   const Icon(
@@ -938,52 +951,9 @@ class _DashboardPageState extends State<DashboardPage> {
                         ],
                       ),
                     ),
-                    InkWell(
+                    KostaraNotificationButton(
+                      count: _jumlahNotifBadge,
                       onTap: _tampilkanNotifikasiPenghuni,
-                      borderRadius: BorderRadius.circular(14),
-                      child: Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: _cardBackground,
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: _cardBorder),
-                        ),
-                        child: Stack(
-                          clipBehavior: Clip.none,
-                          children: [
-                            const Icon(
-                              Icons.notifications_rounded,
-                              size: 24,
-                              color: _primaryText,
-                            ),
-                            if (_jumlahNotifBadge > 0)
-                              Positioned(
-                                right: -5,
-                                top: -5,
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 5,
-                                    vertical: 1,
-                                  ),
-                                  decoration: const BoxDecoration(
-                                    color: Color(0xFFD32F2F),
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: Text(
-                                    _jumlahNotifBadge > 9
-                                        ? '9+'
-                                        : '$_jumlahNotifBadge',
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
                     ),
                   ],
                 ),
@@ -1041,21 +1011,37 @@ class _DashboardPageState extends State<DashboardPage> {
                 ),
                 const SizedBox(height: 8),
                 _buildScheduleCard(
-                  icon: Icons.event_available_rounded,
-                  iconBg: const Color(0xFFFFE3E1),
+                  icon: Icons.receipt_long_rounded,
+                  iconBg: const Color(0xFFFFE7E5),
                   iconColor: const Color(0xFFC64A4A),
+                  title: 'Tagihan Sewa Kos',
+                  subtitle: _jadwalBayarTitle,
+                  trailingValue: _nominalTagihan,
+                  metaIcon: Icons.meeting_room_outlined,
+                  metaLabel: 'Kamar $_nomorKamar',
+                  statusLabel: _sudahDibayarPeriodeIni
+                      ? (_statusPembayaranPeriodeIni == 'menunggu_verifikasi'
+                            ? 'Menunggu'
+                            : 'Lunas')
+                      : (_jadwalBayarDate == '-' ? 'Belum Ada' : 'Aktif'),
                   date: _jadwalBayarDate,
-                  title: _jadwalBayarTitle,
                   onTap: () =>
                       Navigator.of(context).pushNamed(AppRoutes.kalender),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
                 _buildScheduleCard(
                   icon: Icons.handyman_rounded,
-                  iconBg: const Color(0xFFDCE9D4),
+                  iconBg: const Color(0xFFE3F2E6),
                   iconColor: const Color(0xFF2E6B3E),
+                  title: 'Perawatan Kamar',
+                  subtitle: _jadwalMaintTitle,
+                  trailingValue: 'Kamar $_nomorKamar',
+                  metaIcon: Icons.build_outlined,
+                  metaLabel: 'Maintenance',
+                  statusLabel: _jadwalMaintDate == '-'
+                      ? 'Belum Ada'
+                      : 'Terjadwal',
                   date: _jadwalMaintDate,
-                  title: _jadwalMaintTitle,
                   onTap: () =>
                       Navigator.of(context).pushNamed(AppRoutes.kalender),
                 ),
@@ -1178,6 +1164,7 @@ class _DashboardPageState extends State<DashboardPage> {
               color: Colors.white,
               fontSize: 32,
               fontWeight: FontWeight.w900,
+              fontFeatures: [FontFeature.tabularFigures()],
             ),
           ),
           const SizedBox(height: 4),
@@ -1275,38 +1262,41 @@ class _DashboardPageState extends State<DashboardPage> {
             ),
           ],
           const SizedBox(height: 16),
-          SizedBox(
-            height: 44,
-            child: ElevatedButton.icon(
-              onPressed: () async {
-                await Navigator.of(context).pushNamed(
-                  _sudahDibayarPeriodeIni
-                      ? AppRoutes.tenantRiwayat
-                      : AppRoutes.tenantBuktiPembayaran,
-                );
-                if (mounted) _muatDataDashboard();
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF2B1810),
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(24),
+          KostaraPressable(
+            pressedScale: 0.97,
+            child: SizedBox(
+              height: 44,
+              child: ElevatedButton.icon(
+                onPressed: () async {
+                  await Navigator.of(context).pushNamed(
+                    _sudahDibayarPeriodeIni
+                        ? AppRoutes.tenantRiwayat
+                        : AppRoutes.tenantBuktiPembayaran,
+                  );
+                  if (mounted) _muatDataDashboard();
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF2B1810),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(24),
+                  ),
                 ),
-              ),
-              icon: Icon(
-                _sudahDibayarPeriodeIni
-                    ? Icons.history_rounded
-                    : Icons.payment_rounded,
-                size: 18,
-              ),
-              label: Text(
-                _sudahDibayarPeriodeIni
-                    ? 'Lihat History Pembayaran'
-                    : 'Bayar Sekarang',
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.bold,
+                icon: Icon(
+                  _sudahDibayarPeriodeIni
+                      ? Icons.history_rounded
+                      : Icons.payment_rounded,
+                  size: 18,
+                ),
+                label: Text(
+                  _sudahDibayarPeriodeIni
+                      ? 'Lihat History Pembayaran'
+                      : 'Bayar Sekarang',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
             ),
@@ -1395,26 +1385,23 @@ class _DashboardPageState extends State<DashboardPage> {
                   )
                 else
                   Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
+                    spacing: 8,
+                    runSpacing: 8,
                     children: _fasilitasChips
                         .map(
                           (f) => Container(
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
+                              horizontal: 13,
+                              vertical: 6,
                             ),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFF7EEDD),
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(
-                                color: _cardBorder.withValues(alpha: 0.7),
-                              ),
+                              color: const Color(0xFFFFF0D4),
+                              borderRadius: BorderRadius.circular(999),
                             ),
                             child: Text(
                               f,
                               style: const TextStyle(
-                                fontSize: 11,
+                                fontSize: 12,
                                 fontWeight: FontWeight.w600,
                                 color: _primaryText,
                               ),
@@ -1443,152 +1430,250 @@ class _DashboardPageState extends State<DashboardPage> {
     );
   }
 
+  ({Color bg, Color border, Color text}) _statusPillPalette(String status) {
+    final s = status.trim().toLowerCase();
+    if (s == 'lunas' || s == 'selesai' || s == 'terverifikasi') {
+      return (
+        bg: const Color(0xFFE5F6EA),
+        border: const Color(0xFFB7E4C7),
+        text: const Color(0xFF1F7A45),
+      );
+    }
+    if (s == 'terjadwal' || s == 'proses' || s == 'diproses') {
+      return (
+        bg: const Color(0xFFE8F1FD),
+        border: const Color(0xFFBFD8FA),
+        text: const Color(0xFF2563EB),
+      );
+    }
+    if (s == 'menunggu' || s == 'aktif') {
+      return (
+        bg: const Color(0xFFFFF5D6),
+        border: const Color(0xFFF3D58D),
+        text: const Color(0xFFB06500),
+      );
+    }
+    if (s == 'dilaporkan' || s == 'terlambat' || s == 'ditolak') {
+      return (
+        bg: const Color(0xFFFDE8E8),
+        border: const Color(0xFFF5BFC0),
+        text: const Color(0xFFB42318),
+      );
+    }
+    return (
+      bg: const Color(0xFFF5EBDC),
+      border: const Color(0xFFE2D3B8),
+      text: _mutedText,
+    );
+  }
+
+  Widget _buildDottedDivider() {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const dashWidth = 3.0;
+        const dashSpace = 4.0;
+        final count = (constraints.maxWidth / (dashWidth + dashSpace))
+            .floor()
+            .clamp(1, 100);
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: List.generate(
+            count,
+            (_) => Container(
+              width: dashWidth,
+              height: 1.2,
+              decoration: BoxDecoration(
+                color: const Color(0xFFE3D4B9),
+                borderRadius: BorderRadius.circular(1),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   Widget _buildScheduleCard({
     required IconData icon,
     required Color iconBg,
     required Color iconColor,
-    required String date,
     required String title,
+    required String subtitle,
+    required String trailingValue,
+    required IconData metaIcon,
+    required String metaLabel,
+    required String statusLabel,
+    required String date,
     required VoidCallback onTap,
   }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: _cardBackground,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: _cardBorder),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                color: iconBg,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(icon, size: 22, color: iconColor),
+    final pill = _statusPillPalette(statusLabel);
+
+    return KostaraPressable(
+      pressedScale: 0.98,
+      child: Material(
+        color: _cardBackground,
+        borderRadius: BorderRadius.circular(20),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          splashColor: iconColor.withValues(alpha: 0.1),
+          highlightColor: const Color(0xFFFFF0D4).withValues(alpha: 0.4),
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: _cardBorder.withValues(alpha: 0.9)),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.045),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ],
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: _primaryText,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                    ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: iconBg,
+                    shape: BoxShape.circle,
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    date,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: _mutedText,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                    ),
+                  child: Icon(icon, size: 21, color: iconColor),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Color(0xFF2B1810),
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            trailingValue,
+                            style: const TextStyle(
+                              color: Color(0xFF2B1810),
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w800,
+                              fontFeatures: [FontFeature.tabularFigures()],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: _mutedText,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      _buildDottedDivider(),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Row(
+                              children: [
+                                Icon(metaIcon, size: 14, color: _mutedText),
+                                const SizedBox(width: 5),
+                                Flexible(
+                                  child: Text(
+                                    metaLabel,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: _mutedText,
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 9,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: pill.bg,
+                                    borderRadius: BorderRadius.circular(99),
+                                    border: Border.all(
+                                      color: pill.border,
+                                      width: 1,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    statusLabel,
+                                    style: TextStyle(
+                                      color: pill.text,
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            date,
+                            style: const TextStyle(
+                              color: _mutedText,
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w500,
+                              fontFeatures: [FontFeature.tabularFigures()],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-            const Icon(
-              Icons.chevron_right_rounded,
-              color: _mutedText,
-              size: 20,
-            ),
-          ],
+          ),
         ),
       ),
     );
   }
 
   Widget _buildActivityCard(BuildContext context) {
-    return InkWell(
+    return _buildScheduleCard(
+      icon: Icons.report_problem_rounded,
+      iconBg: const Color(0xFFFFF0C8),
+      iconColor: const Color(0xFFB54F00),
+      title: _aktivitasTitle,
+      subtitle: 'Laporan keluhan penghuni',
+      trailingValue: 'Kamar $_nomorKamar',
+      metaIcon: Icons.assignment_outlined,
+      metaLabel: 'Keluhan',
+      statusLabel: _aktivitasStatus ?? 'Belum Ada',
+      date: _aktivitasDate,
       onTap: () async {
         await Navigator.of(context).pushNamed(AppRoutes.tenantKeluhan);
         if (mounted) _muatDataDashboard();
       },
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: _cardBackground,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: _cardBorder),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                color: const Color(0xFFFFF0C2),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Icon(
-                Icons.report_problem_rounded,
-                size: 22,
-                color: Color(0xFFB54F00),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    _aktivitasTitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: _primaryText,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    _aktivitasDate,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: _mutedText,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (_aktivitasStatus != null)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF7EEDD),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  _aktivitasStatus!,
-                  style: const TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                    color: _primaryText,
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
     );
   }
 }

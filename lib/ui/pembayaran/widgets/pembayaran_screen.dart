@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:belajar_dart/domain/models/pembayaran.dart';
 import 'package:belajar_dart/routing/app_routes.dart';
+import 'package:belajar_dart/ui/core/motion/kostara_motion.dart';
 import 'package:belajar_dart/ui/pembayaran/view_models/pembayaran_view_model.dart';
 
 class DataPembayaranPage extends StatefulWidget {
@@ -308,15 +309,7 @@ class _DataPembayaranPageState extends State<DataPembayaranPage> {
                               ),
                             )
                           else
-                            ...requestList.map(
-                              (item) => Padding(
-                                padding: const EdgeInsets.only(bottom: 10),
-                                child: GestureDetector(
-                                  onTap: () => _bukaVerifikasi(item),
-                                  child: _buildCardPembayaran(item),
-                                ),
-                              ),
-                            ),
+                            _buildLedgerListCard(requestList),
 
                           const SizedBox(height: 20),
                           const Divider(color: Color(0xFFDEC9A4), thickness: 1.2),
@@ -478,15 +471,7 @@ class _DataPembayaranPageState extends State<DataPembayaranPage> {
                               ),
                             )
                           else
-                            ...historyList.map(
-                              (item) => Padding(
-                                padding: const EdgeInsets.only(bottom: 10),
-                                child: GestureDetector(
-                                  onTap: () => _bukaVerifikasi(item),
-                                  child: _buildCardPembayaran(item),
-                                ),
-                              ),
-                            ),
+                            _buildLedgerListCard(historyList),
                         ],
                       ),
                     ),
@@ -497,105 +482,127 @@ class _DataPembayaranPageState extends State<DataPembayaranPage> {
     );
   }
 
-  Widget _buildCardPembayaran(Pembayaran item) {
-    Color badgeBg;
-    Color badgeText;
-
-    if (item.status == 'belum_bayar' ||
-        item.status == 'terlambat' ||
-        item.status == 'ditolak') {
-      badgeBg = const Color(0xFFEC5E53);
-      badgeText = const Color(0xFF221313);
-    } else if (item.status == 'menunggu_verifikasi') {
-      badgeBg = const Color(0xFFE0EC7F);
-      badgeText = const Color(0xFF35300F);
-    } else {
-      badgeBg = const Color(0xFF7BD768);
-      badgeText = const Color(0xFF133210);
-    }
-
+  Widget _buildLedgerListCard(List<Pembayaran> items) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFFDF9),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE2D9C8)),
+        color: const Color(0xFFFFFBF3),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFDEC9A4), width: 1.1),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
       ),
-      child: Stack(
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 46,
-                height: 46,
-                decoration: const BoxDecoration(
-                  color: Color(0xFFB88225),
-                  shape: BoxShape.circle,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(17),
+        child: Column(
+          children: [
+            for (int i = 0; i < items.length; i++) ...[
+              if (i > 0)
+                const Divider(
+                  height: 1,
+                  indent: 16,
+                  endIndent: 16,
+                  color: Color(0xFFF0E2C8),
                 ),
-                child: const Icon(Icons.person, color: Colors.white, size: 30),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(right: 80),
-                      child: Text(
+              _buildLedgerRow(items[i]),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLedgerRow(Pembayaran item) {
+    final bool isDanger = item.status == 'belum_bayar' ||
+        item.status == 'terlambat' ||
+        item.status == 'ditolak';
+    final bool isPending = item.status == 'menunggu_verifikasi';
+    final bool isVerified = !isDanger && !isPending;
+
+    final Color amountColor = isDanger
+        ? const Color(0xFFC63D2F)
+        : isPending
+            ? const Color(0xFFC06A00)
+            : const Color(0xFF1F8A4C);
+
+    final String amountText = isVerified
+        ? '+${item.nominalFormatted}'
+        : item.nominalFormatted;
+
+    return KostaraPressable(
+      pressedScale: 0.985,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () => _bukaVerifikasi(item),
+          splashColor: const Color(0xFFDF871F).withValues(alpha: 0.1),
+          highlightColor: const Color(0xFFFFF0D4).withValues(alpha: 0.5),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
                         item.nama,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF241810),
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF2B1810),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 2),
+                      const SizedBox(height: 3),
+                      Text(
+                        'Kamar ${item.kamar} · ${item.statusFormatted}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w500,
+                          color: Color(0xFF8A7C6B),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
                     Text(
-                      'Kamar ${item.kamar} • ${item.tanggalFormatted}',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFF9E6E1A),
+                      amountText,
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                        color: amountColor,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 3),
                     Text(
-                      item.nominalFormatted,
+                      item.tanggalFormatted,
                       style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF241810),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: Color(0xFF8A7C6B),
+                        fontFeatures: [FontFeature.tabularFigures()],
                       ),
                     ),
                   ],
                 ),
-              ),
-            ],
-          ),
-          Positioned(
-            top: 0,
-            right: 0,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-              decoration: BoxDecoration(
-                color: badgeBg,
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Text(
-                item.statusFormatted,
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.bold,
-                  color: badgeText,
-                ),
-              ),
+              ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }

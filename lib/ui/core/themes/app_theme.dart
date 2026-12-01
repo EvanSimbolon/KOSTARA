@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import 'package:belajar_dart/ui/core/motion/kostara_motion.dart';
+
 class AppTheme {
   static const Color backgroundColor = Color(0xFFFFF7D4);
   static const Color primaryOrange = Color(0xFFFFB22C);
@@ -38,6 +40,16 @@ class AppTheme {
         ),
         padding: const EdgeInsets.symmetric(vertical: 12),
       ),
+    ),
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: KostaraPageTransitionsBuilder(),
+        TargetPlatform.iOS: KostaraPageTransitionsBuilder(),
+        TargetPlatform.windows: KostaraPageTransitionsBuilder(),
+        TargetPlatform.macOS: KostaraPageTransitionsBuilder(),
+        TargetPlatform.linux: KostaraPageTransitionsBuilder(),
+        TargetPlatform.fuchsia: KostaraPageTransitionsBuilder(),
+      },
     ),
   );
 }

@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:belajar_dart/data/services/auth_service.dart';
 import 'package:belajar_dart/data/services/supabase_service.dart';
+import 'package:belajar_dart/ui/core/motion/kostara_motion.dart';
 
 class KalenderScreen extends StatefulWidget {
   const KalenderScreen({super.key});
@@ -68,13 +69,13 @@ class _KalenderScreenState extends State<KalenderScreen> {
   ];
 
   static const List<String> _weekdays = [
+    'Min',
     'Sen',
     'Sel',
     'Rab',
     'Kam',
     'Jum',
     'Sab',
-    'Min',
   ];
 
   late DateTime _visibleMonth;
@@ -915,33 +916,39 @@ class _KalenderScreenState extends State<KalenderScreen> {
                   ],
                 ),
               ),
-              Material(
-                color: Colors.white.withValues(alpha: 0.2),
-                borderRadius: BorderRadius.circular(20),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: _jumpToToday,
-                  child: const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.today_rounded,
-                          color: Colors.white,
-                          size: 15,
-                        ),
-                        SizedBox(width: 5),
-                        Text(
-                          'Hari Ini',
-                          style: TextStyle(
+              KostaraPressable(
+                pressedScale: 0.96,
+                child: Material(
+                  color: Colors.white.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(20),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: _jumpToToday,
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 7,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.today_rounded,
                             color: Colors.white,
-                            fontSize: 12,
-                            fontFamily: 'Inter',
-                            fontWeight: FontWeight.w600,
+                            size: 15,
                           ),
-                        ),
-                      ],
+                          SizedBox(width: 5),
+                          Text(
+                            'Hari Ini',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontFamily: 'Inter',
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -955,82 +962,103 @@ class _KalenderScreenState extends State<KalenderScreen> {
 
   Widget _buildCalendarCard(List<Map<String, dynamic>> allAgenda) {
     final days = _buildVisibleDays();
+    final weekCount = days.length ~/ 7;
     final weeks = List.generate(
-      6,
+      weekCount,
       (index) => days.sublist(index * 7, index * 7 + 7),
     );
+    final selectedInVisibleMonth =
+        _selectedDate.year == _visibleMonth.year &&
+        _selectedDate.month == _visibleMonth.month;
+    final shortYear = _visibleMonth.year.toString().substring(2);
+    final primaryTitle = selectedInVisibleMonth
+        ? '${_selectedDate.day} ${_shortMonthNames[_selectedDate.month - 1]}, $shortYear'
+        : '${_monthNames[_visibleMonth.month - 1]}, ${_visibleMonth.year}';
+    final secondaryDay = selectedInVisibleMonth
+        ? _dayNames[(_selectedDate.weekday - 1).clamp(0, 6)]
+        : '';
 
     return Container(
       decoration: BoxDecoration(
         color: _cardCream,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: _cardBorder, width: 1.2),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: _cardBorder, width: 1.1),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF6E4110).withValues(alpha: 0.1),
-            blurRadius: 18,
-            offset: const Offset(0, 6),
+            color: const Color(0xFF6E4110).withValues(alpha: 0.08),
+            blurRadius: 16,
+            offset: const Offset(0, 5),
           ),
         ],
       ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 14, 12, 14),
+        padding: const EdgeInsets.fromLTRB(16, 16, 14, 14),
         child: Column(
           children: [
-            // Navigasi Bulan & Tahun
+            // Header minimal selaras referensi: "10 Des, 26  Rabu" + "<  >"
             Row(
               children: [
+                Expanded(
+                  child: KostaraPressable(
+                    pressedScale: 0.98,
+                    child: InkWell(
+                      onTap: _showMonthYearPicker,
+                      borderRadius: BorderRadius.circular(10),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 4,
+                          vertical: 4,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                primaryTitle,
+                                key: const Key('calendar-title'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Color(0xFF2B1810),
+                                  fontSize: 16.5,
+                                  fontFamily: 'Inter',
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -0.2,
+                                  fontFeatures: [FontFeature.tabularFigures()],
+                                ),
+                              ),
+                            ),
+                            if (secondaryDay.isNotEmpty) ...[
+                              const SizedBox(width: 8),
+                              Text(
+                                secondaryDay,
+                                style: TextStyle(
+                                  color: _mutedText.withValues(alpha: 0.85),
+                                  fontSize: 15.5,
+                                  fontFamily: 'Inter',
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ],
+                            const SizedBox(width: 4),
+                            Icon(
+                              Icons.keyboard_arrow_down_rounded,
+                              size: 18,
+                              color: _mutedText.withValues(alpha: 0.7),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
                 _buildMonthNavButton(
                   key: const Key('calendar-prev'),
                   icon: Icons.chevron_left_rounded,
                   tooltip: 'Bulan sebelumnya',
                   onTap: () => _changeMonth(-1),
                 ),
-                Expanded(
-                  child: Center(
-                    child: Material(
-                      color: const Color(0xFFFFF1DC),
-                      borderRadius: BorderRadius.circular(14),
-                      clipBehavior: Clip.antiAlias,
-                      child: InkWell(
-                        onTap: _showMonthYearPicker,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 8,
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.calendar_month_rounded,
-                                size: 17,
-                                color: _brandOrangeDark,
-                              ),
-                              const SizedBox(width: 7),
-                              Text(
-                                '${_monthNames[_visibleMonth.month - 1]} ${_visibleMonth.year}',
-                                key: const Key('calendar-title'),
-                                style: const TextStyle(
-                                  color: _primaryText,
-                                  fontSize: 15,
-                                  fontFamily: 'Inter',
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              const SizedBox(width: 3),
-                              const Icon(
-                                Icons.keyboard_arrow_down_rounded,
-                                size: 19,
-                                color: _brandOrangeDark,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
+                const SizedBox(width: 2),
                 _buildMonthNavButton(
                   key: const Key('calendar-next'),
                   icon: Icons.chevron_right_rounded,
@@ -1039,39 +1067,51 @@ class _KalenderScreenState extends State<KalenderScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 14),
-            const Divider(height: 1, color: Color(0xFFF0E2C8)),
-            const SizedBox(height: 10),
-            // Header Nama Hari (Sen - Min)
+            const SizedBox(height: 16),
+            // Baris Nama Hari (Min - Sab) bersih & tenang
             Row(
               children: List.generate(_weekdays.length, (idx) {
-                final isSunday = idx == 6;
-                final isSaturday = idx == 5;
                 return Expanded(
                   child: Center(
                     child: Text(
                       _weekdays[idx],
                       style: TextStyle(
-                        color: isSunday
-                            ? _tagihanColor
-                            : isSaturday
-                                ? _brandOrangeDark
-                                : _mutedText,
-                        fontSize: 12,
+                        color: _mutedText.withValues(alpha: 0.9),
+                        fontSize: 12.5,
                         fontFamily: 'Inter',
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
                   ),
                 );
               }),
             ),
-            const SizedBox(height: 8),
-            // Grid Tanggal 6 Minggu
-            Column(
-              children: weeks
-                  .map((week) => _buildWeek(week, allAgenda))
-                  .toList(),
+            const SizedBox(height: 10),
+            // Grid Tanggal bersih (hanya tanggal bulan berjalan, seperti referensi)
+            AnimatedSwitcher(
+              duration: KostaraMotion.resolveDuration(
+                context,
+                KostaraMotion.navDuration,
+              ),
+              switchInCurve: KostaraMotion.standard,
+              switchOutCurve: KostaraMotion.exit,
+              transitionBuilder: (child, animation) {
+                if (KostaraMotion.shouldReduceMotion(context)) return child;
+                final slide = Tween<Offset>(
+                  begin: const Offset(0, 0.025),
+                  end: Offset.zero,
+                ).animate(animation);
+                return FadeTransition(
+                  opacity: animation,
+                  child: SlideTransition(position: slide, child: child),
+                );
+              },
+              child: Column(
+                key: ValueKey('${_visibleMonth.year}-${_visibleMonth.month}'),
+                children: weeks
+                    .map((week) => _buildWeek(week, allAgenda))
+                    .toList(),
+              ),
             ),
             const SizedBox(height: 10),
             const Divider(height: 1, color: Color(0xFFF0E2C8)),
@@ -1100,35 +1140,47 @@ class _KalenderScreenState extends State<KalenderScreen> {
     required String tooltip,
     required VoidCallback onTap,
   }) {
-    return Material(
-      color: const Color(0xFFFFF1DC),
-      borderRadius: BorderRadius.circular(12),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        key: key,
-        onTap: onTap,
-        child: Tooltip(
-          message: tooltip,
-          child: SizedBox(
-            width: 38,
-            height: 38,
-            child: Icon(icon, size: 24, color: _brandOrangeDark),
+    return KostaraPressable(
+      pressedScale: 0.92,
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(10),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: key,
+          onTap: onTap,
+          child: Tooltip(
+            message: tooltip,
+            child: SizedBox(
+              width: 34,
+              height: 34,
+              child: Icon(icon, size: 22, color: _mutedText),
+            ),
           ),
         ),
       ),
     );
   }
 
-  List<DateTime> _buildVisibleDays() {
+  List<DateTime?> _buildVisibleDays() {
     final firstDay = DateTime(_visibleMonth.year, _visibleMonth.month, 1);
-    final start = firstDay.subtract(Duration(days: firstDay.weekday - 1));
-    return List.generate(
-      42,
-      (index) => DateTime(start.year, start.month, start.day + index),
-    );
+    final daysInMonth = DateTime(
+      _visibleMonth.year,
+      _visibleMonth.month + 1,
+      0,
+    ).day;
+    // Minggu = 0, Senin = 1, ..., Sabtu = 6
+    final leadingBlanks = firstDay.weekday % 7;
+    final totalCells = ((leadingBlanks + daysInMonth + 6) ~/ 7) * 7;
+
+    return List<DateTime?>.generate(totalCells, (index) {
+      final dayNumber = index - leadingBlanks + 1;
+      if (dayNumber < 1 || dayNumber > daysInMonth) return null;
+      return DateTime(_visibleMonth.year, _visibleMonth.month, dayNumber);
+    });
   }
 
-  Widget _buildWeek(List<DateTime> days, List<Map<String, dynamic>> allAgenda) {
+  Widget _buildWeek(List<DateTime?> days, List<Map<String, dynamic>> allAgenda) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Row(
@@ -1139,12 +1191,13 @@ class _KalenderScreenState extends State<KalenderScreen> {
     );
   }
 
-  Widget _buildDayCell(DateTime date, List<Map<String, dynamic>> allAgenda) {
-    final isCurrentMonth =
-        date.month == _visibleMonth.month && date.year == _visibleMonth.year;
+  Widget _buildDayCell(DateTime? date, List<Map<String, dynamic>> allAgenda) {
+    if (date == null) {
+      return const SizedBox(height: 46);
+    }
+
     final isSelected = _isSameDay(date, _selectedDate);
     final isToday = _isSameDay(date, DateTime.now());
-    final isSunday = date.weekday == DateTime.sunday;
 
     final eventsOnDay = allAgenda
         .where((item) => _isSameDay(item['tanggal'] as DateTime, date))
@@ -1161,58 +1214,33 @@ class _KalenderScreenState extends State<KalenderScreen> {
       if (hasKeluhan) _keluhanColor,
       if (hasAcara) _acaraColor,
     ];
-    final hasEvents = isCurrentMonth && dotColors.isNotEmpty;
 
-    BoxDecoration? cellDecoration;
+    BoxDecoration? circleDecoration;
     Color textColor;
     FontWeight fontWeight;
 
     if (isSelected) {
-      cellDecoration = BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFEA9628), _brandOrange],
-        ),
-        borderRadius: BorderRadius.circular(13),
-        boxShadow: [
-          BoxShadow(
-            color: _brandOrange.withValues(alpha: 0.38),
-            blurRadius: 8,
-            offset: const Offset(0, 3),
-          ),
-        ],
+      circleDecoration = const BoxDecoration(
+        color: _brandOrange,
+        shape: BoxShape.circle,
       );
       textColor = Colors.white;
       fontWeight = FontWeight.w700;
     } else if (isToday) {
-      cellDecoration = BoxDecoration(
+      circleDecoration = BoxDecoration(
         color: const Color(0xFFFFF0D4),
-        borderRadius: BorderRadius.circular(13),
-        border: Border.all(color: _brandOrange, width: 2),
+        shape: BoxShape.circle,
+        border: Border.all(color: _brandOrange, width: 1.5),
       );
-      textColor = _primaryText;
-      fontWeight = FontWeight.w800;
-    } else if (hasEvents) {
-      cellDecoration = BoxDecoration(
-        color: const Color(0xFFF9EFE0),
-        borderRadius: BorderRadius.circular(13),
-        border: Border.all(color: const Color(0xFFEBD7B5), width: 1),
-      );
-      textColor = isSunday ? _tagihanColor : _primaryText;
+      textColor = _brandOrangeDark;
       fontWeight = FontWeight.w700;
     } else {
-      cellDecoration = BoxDecoration(
+      circleDecoration = const BoxDecoration(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(13),
+        shape: BoxShape.circle,
       );
-      if (!isCurrentMonth) {
-        textColor = const Color(0x557D6A58);
-        fontWeight = FontWeight.w400;
-      } else {
-        textColor = isSunday ? _tagihanColor : _primaryText;
-        fontWeight = FontWeight.w500;
-      }
+      textColor = const Color(0xFF2B1810);
+      fontWeight = FontWeight.w500;
     }
 
     final visibleDots = dotColors.take(3).toList();
@@ -1224,30 +1252,34 @@ class _KalenderScreenState extends State<KalenderScreen> {
       child: InkWell(
         onTap: () => _selectDate(date),
         child: SizedBox(
-          height: 48,
+          height: 46,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                curve: Curves.easeOutCubic,
+                duration: KostaraMotion.resolveDuration(
+                  context,
+                  const Duration(milliseconds: 180),
+                ),
+                curve: KostaraMotion.standard,
                 width: 34,
                 height: 34,
                 alignment: Alignment.center,
-                decoration: cellDecoration,
+                decoration: circleDecoration,
                 child: Text(
                   '${date.day}',
                   style: TextStyle(
                     color: textColor,
-                    fontSize: 13.5,
+                    fontSize: 14,
                     fontFamily: 'Inter',
                     fontWeight: fontWeight,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
               ),
-              const SizedBox(height: 3),
+              const SizedBox(height: 2),
               SizedBox(
-                height: 6,
+                height: 5,
                 child: visibleDots.isEmpty
                     ? const SizedBox.shrink()
                     : Row(
@@ -1257,12 +1289,10 @@ class _KalenderScreenState extends State<KalenderScreen> {
                           for (int i = 0; i < visibleDots.length; i++) ...[
                             if (i > 0) const SizedBox(width: 2.5),
                             Container(
-                              width: 5.5,
-                              height: 5.5,
+                              width: 4.5,
+                              height: 4.5,
                               decoration: BoxDecoration(
-                                color: isCurrentMonth
-                                    ? visibleDots[i]
-                                    : visibleDots[i].withValues(alpha: 0.4),
+                                color: visibleDots[i],
                                 shape: BoxShape.circle,
                               ),
                             ),
@@ -1523,7 +1553,7 @@ class _KalenderScreenState extends State<KalenderScreen> {
             physics: const NeverScrollableScrollPhysics(),
             padding: EdgeInsets.zero,
             itemCount: displayedAgenda.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 10),
+            separatorBuilder: (_, _) => const SizedBox(height: 12),
             itemBuilder: (context, index) =>
                 _buildAgendaItemCard(displayedAgenda[index]),
           ),
@@ -1537,6 +1567,7 @@ class _KalenderScreenState extends State<KalenderScreen> {
     final tipe = item['tipe']?.toString();
     final accentColor = _categoryColor(tipe);
     final categoryLabel = _categoryLabel(tipe);
+    final categoryIcon = _categoryIcon(tipe);
     final rawStatus = item['status']?.toString();
     final statusLabel = _formatStatusLabel(rawStatus, tipe);
 
@@ -1558,224 +1589,253 @@ class _KalenderScreenState extends State<KalenderScreen> {
     ];
     final subtitle = subtitleParts.join(' • ');
 
-    return Material(
-      color: _cardCream,
-      borderRadius: BorderRadius.circular(16),
-      clipBehavior: Clip.antiAlias,
-      elevation: 0,
-      child: InkWell(
-        onTap: () => _tampilkanDetailAgenda(item),
-        splashColor: accentColor.withValues(alpha: 0.14),
-        highlightColor: accentColor.withValues(alpha: 0.08),
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: _cardBorder, width: 1.1),
+    final tintTop = Color.lerp(const Color(0xFFFFFDF9), accentColor, 0.04)!;
+    final tintBottom = Color.lerp(const Color(0xFFFFF8EC), accentColor, 0.14)!;
+
+    return KostaraPressable(
+      pressedScale: 0.98,
+      child: Container(
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFFDF9),
+          borderRadius: BorderRadius.circular(26),
+          border: Border.all(
+            color: _cardBorder.withValues(alpha: 0.65),
+            width: 1,
           ),
-          child: IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Strip warna kategori di sisi kiri
-                Container(width: 5, color: accentColor),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 12, 10, 12),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        // Kotak tanggal
-                        Container(
-                          width: 48,
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          decoration: BoxDecoration(
-                            color: accentColor.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: accentColor.withValues(alpha: 0.25),
-                            ),
-                          ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF6E4110).withValues(alpha: 0.08),
+              blurRadius: 16,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(22),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => _tampilkanDetailAgenda(item),
+            splashColor: accentColor.withValues(alpha: 0.14),
+            highlightColor: accentColor.withValues(alpha: 0.06),
+            child: Ink(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(22),
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [tintTop, tintBottom],
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(18, 16, 16, 15),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    // Kiri: Eyebrow kategori, judul utama, deskripsi & chip status
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Row(
                             children: [
-                              Text(
-                                '${tgl.day}',
-                                style: TextStyle(
-                                  color: accentColor,
-                                  fontSize: 16,
-                                  fontFamily: 'Inter',
-                                  fontWeight: FontWeight.w800,
-                                  height: 1.05,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                shortMonth,
-                                style: TextStyle(
-                                  color: accentColor,
-                                  fontSize: 10.5,
-                                  fontFamily: 'Inter',
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        // Konten utama agenda
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Wrap(
-                                spacing: 6,
-                                runSpacing: 4,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 7,
-                                      vertical: 2.5,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: accentColor.withValues(alpha: 0.14),
-                                      borderRadius: BorderRadius.circular(7),
-                                    ),
-                                    child: Text(
-                                      categoryLabel,
-                                      style: TextStyle(
-                                        color: accentColor,
-                                        fontSize: 10,
-                                        fontFamily: 'Inter',
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  ),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 7,
-                                      vertical: 2.5,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: _statusBgColor(rawStatus),
-                                      borderRadius: BorderRadius.circular(7),
-                                    ),
-                                    child: Text(
-                                      statusLabel,
-                                      style: TextStyle(
-                                        color: _statusTextColor(rawStatus),
-                                        fontSize: 10,
-                                        fontFamily: 'Inter',
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  ),
-                                  if (hasAnyPhoto)
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 6,
-                                        vertical: 2.5,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: hasAdminPhoto
-                                            ? const Color(0xFFD9F3DF)
-                                            : const Color(0xFFFFF0D4),
-                                        borderRadius: BorderRadius.circular(7),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(
-                                            hasAdminPhoto
-                                                ? Icons.verified_rounded
-                                                : Icons.photo_camera_rounded,
-                                            size: 11,
-                                            color: hasAdminPhoto
-                                                ? const Color(0xFF1F7A45)
-                                                : _brandOrangeDark,
-                                          ),
-                                          const SizedBox(width: 3),
-                                          Text(
-                                            hasAdminPhoto
-                                                ? 'Foto Admin'
-                                                : 'Foto',
-                                            style: TextStyle(
-                                              color: hasAdminPhoto
-                                                  ? const Color(0xFF1F7A45)
-                                                  : _brandOrangeDark,
-                                              fontSize: 9.5,
-                                              fontFamily: 'Inter',
-                                              fontWeight: FontWeight.w700,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                ],
-                              ),
-                              const SizedBox(height: 6),
-                              Text(
-                                item['judul']?.toString() ?? 'Agenda',
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: _primaryText,
-                                  fontSize: 13.5,
-                                  fontFamily: 'Inter',
-                                  fontWeight: FontWeight.w700,
-                                  height: 1.25,
-                                ),
-                              ),
-                              if (subtitle.isNotEmpty) ...[
-                                const SizedBox(height: 3),
-                                Text(
-                                  subtitle,
-                                  maxLines: 2,
+                              Icon(categoryIcon, size: 16, color: accentColor),
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  categoryLabel.toUpperCase(),
+                                  maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: _mutedText,
+                                  style: TextStyle(
+                                    color: accentColor,
                                     fontSize: 11.5,
                                     fontFamily: 'Inter',
-                                    height: 1.3,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 0.7,
                                   ),
                                 ),
-                              ],
-                              const SizedBox(height: 5),
-                              const Row(
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            item['judul']?.toString() ?? 'Agenda',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Color(0xFF2F221C),
+                              fontSize: 15.5,
+                              fontFamily: 'Inter',
+                              fontWeight: FontWeight.w700,
+                              height: 1.28,
+                              letterSpacing: -0.2,
+                            ),
+                          ),
+                          if (subtitle.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              subtitle,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: _mutedText,
+                                fontSize: 12,
+                                fontFamily: 'Inter',
+                                height: 1.35,
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 10),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 9,
+                                  vertical: 3.5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: _statusBgColor(rawStatus),
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(
+                                    color: Colors.white.withValues(alpha: 0.75),
+                                  ),
+                                ),
+                                child: Text(
+                                  statusLabel,
+                                  style: TextStyle(
+                                    color: _statusTextColor(rawStatus),
+                                    fontSize: 10.5,
+                                    fontFamily: 'Inter',
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              if (hasAnyPhoto)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 3.5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: hasAdminPhoto
+                                        ? const Color(0xFFD9F3DF)
+                                        : const Color(0xFFFFF0D4),
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(
+                                      color: Colors.white.withValues(
+                                        alpha: 0.75,
+                                      ),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        hasAdminPhoto
+                                            ? Icons.verified_rounded
+                                            : Icons.photo_camera_rounded,
+                                        size: 11.5,
+                                        color: hasAdminPhoto
+                                            ? const Color(0xFF1F7A45)
+                                            : _brandOrangeDark,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        hasAdminPhoto ? 'Foto Admin' : 'Foto',
+                                        style: TextStyle(
+                                          color: hasAdminPhoto
+                                              ? const Color(0xFF1F7A45)
+                                              : _brandOrangeDark,
+                                          fontSize: 10,
+                                          fontFamily: 'Inter',
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(
-                                    Icons.touch_app_rounded,
-                                    size: 11.5,
-                                    color: _brandOrangeDark,
-                                  ),
-                                  SizedBox(width: 4),
                                   Text(
-                                    'Ketuk untuk lihat detail',
+                                    'Detail',
                                     style: TextStyle(
-                                      color: _brandOrangeDark,
-                                      fontSize: 10.5,
+                                      color: accentColor.withValues(alpha: 0.9),
+                                      fontSize: 11,
                                       fontFamily: 'Inter',
-                                      fontWeight: FontWeight.w600,
+                                      fontWeight: FontWeight.w700,
                                     ),
+                                  ),
+                                  Icon(
+                                    Icons.chevron_right_rounded,
+                                    size: 15,
+                                    color: accentColor.withValues(alpha: 0.9),
                                   ),
                                 ],
                               ),
                             ],
                           ),
-                        ),
-                        const SizedBox(width: 4),
-                        const Icon(
-                          Icons.chevron_right_rounded,
-                          color: _mutedText,
-                          size: 22,
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
+                    const SizedBox(width: 14),
+                    // Kanan: Medali lingkaran putih mengambang berisi tanggal
+                    Container(
+                      width: 52,
+                      height: 52,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: accentColor.withValues(alpha: 0.16),
+                          width: 1.2,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: accentColor.withValues(alpha: 0.15),
+                            blurRadius: 12,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            '${tgl.day}',
+                            style: TextStyle(
+                              color: accentColor,
+                              fontSize: 17,
+                              fontFamily: 'Inter',
+                              fontWeight: FontWeight.w800,
+                              height: 1.05,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 1),
+                          Text(
+                            shortMonth.toUpperCase(),
+                            style: TextStyle(
+                              color: accentColor.withValues(alpha: 0.85),
+                              fontSize: 9.5,
+                              fontFamily: 'Inter',
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.3,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
         ),
@@ -2387,136 +2447,282 @@ class _KalenderScreenState extends State<KalenderScreen> {
 
   void _showMonthYearPicker() async {
     int tempYear = _visibleMonth.year;
-    int tempMonth = _visibleMonth.month;
+    final int activeYear = _visibleMonth.year;
+    final int activeMonth = _visibleMonth.month;
+    bool selectingYear = false;
+    // Blok 12 tahun yang mencakup tempYear (selaras referensi 3×4 tahun)
+    int rangeStartYear = tempYear - ((tempYear - 2016) % 12 + 12) % 12;
+
+    Widget buildPickerArrow({
+      required IconData icon,
+      required String tooltip,
+      required VoidCallback onTap,
+    }) {
+      return KostaraPressable(
+        pressedScale: 0.92,
+        child: Material(
+          color: const Color(0xFFFFFCF5),
+          borderRadius: BorderRadius.circular(10),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Tooltip(
+              message: tooltip,
+              child: Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: _cardBorder.withValues(alpha: 0.9),
+                    width: 1,
+                  ),
+                ),
+                child: Icon(icon, size: 20, color: _mutedText),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
 
     await showDialog<void>(
       context: context,
-      builder: (context) {
+      barrierColor: Colors.black.withValues(alpha: 0.35),
+      builder: (dialogContext) {
         return StatefulBuilder(
-          builder: (context, setStateDialog) {
-            return AlertDialog(
-              backgroundColor: const Color(0xFFFFFCF5),
+          builder: (ctx, setStateDialog) {
+            final rangeEndYear = rangeStartYear + 11;
+            final switchDuration = KostaraMotion.resolveDuration(
+              ctx,
+              const Duration(milliseconds: 180),
+            );
+
+            return Dialog(
+              backgroundColor: const Color(0xFFFFFDF9),
+              elevation: 0,
+              insetPadding: const EdgeInsets.symmetric(horizontal: 28),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(18),
-              ),
-              title: const Text(
-                'Pilih Bulan & Tahun',
-                style: TextStyle(
-                  color: _primaryText,
-                  fontFamily: 'Inter',
-                  fontWeight: FontWeight.w700,
-                  fontSize: 16,
+                borderRadius: BorderRadius.circular(22),
+                side: BorderSide(
+                  color: _cardBorder.withValues(alpha: 0.85),
+                  width: 1.1,
                 ),
               ),
-              content: SizedBox(
-                width: 300,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 320),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        IconButton(
-                          icon: const Icon(Icons.chevron_left_rounded),
-                          onPressed: () {
-                            setStateDialog(() {
-                              tempYear--;
-                            });
-                          },
-                        ),
-                        Text(
-                          '$tempYear',
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
-                            fontFamily: 'Inter',
-                            color: _primaryText,
-                          ),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.chevron_right_rounded),
-                          onPressed: () {
-                            setStateDialog(() {
-                              tempYear++;
-                            });
-                          },
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    GridView.builder(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      gridDelegate:
-                          const SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: 3,
-                            childAspectRatio: 2.2,
-                            crossAxisSpacing: 8,
-                            mainAxisSpacing: 8,
-                          ),
-                      itemCount: 12,
-                      itemBuilder: (context, index) {
-                        final monthIndex = index + 1;
-                        final isSelected = monthIndex == tempMonth;
-                        return Material(
-                          color: isSelected
-                              ? _brandOrange
-                              : const Color(0xFFF8EBD2),
-                          borderRadius: BorderRadius.circular(10),
-                          clipBehavior: Clip.antiAlias,
-                          child: InkWell(
+                    // Header: [<]   2026 / 2016-2027   [>]
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+                      child: Row(
+                        children: [
+                          buildPickerArrow(
+                            icon: Icons.chevron_left_rounded,
+                            tooltip: selectingYear
+                                ? '12 tahun sebelumnya'
+                                : 'Tahun sebelumnya',
                             onTap: () {
                               setStateDialog(() {
-                                tempMonth = monthIndex;
+                                if (selectingYear) {
+                                  rangeStartYear -= 12;
+                                } else {
+                                  tempYear--;
+                                }
                               });
                             },
+                          ),
+                          Expanded(
                             child: Center(
-                              child: Text(
-                                _shortMonthNames[index],
-                                style: TextStyle(
-                                  color: isSelected
-                                      ? Colors.white
-                                      : _primaryText,
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 13,
-                                  fontFamily: 'Inter',
+                              child: KostaraPressable(
+                                pressedScale: 0.96,
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(10),
+                                  onTap: () {
+                                    setStateDialog(() {
+                                      selectingYear = !selectingYear;
+                                      if (selectingYear) {
+                                        rangeStartYear =
+                                            tempYear -
+                                            ((tempYear - 2016) % 12 + 12) % 12;
+                                      }
+                                    });
+                                  },
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 6,
+                                    ),
+                                    child: Text(
+                                      selectingYear
+                                          ? '$rangeStartYear-$rangeEndYear'
+                                          : '$tempYear',
+                                      style: const TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w700,
+                                        fontFamily: 'Inter',
+                                        color: Color(0xFF2B1810),
+                                        fontFeatures: [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        );
-                      },
+                          buildPickerArrow(
+                            icon: Icons.chevron_right_rounded,
+                            tooltip: selectingYear
+                                ? '12 tahun berikutnya'
+                                : 'Tahun berikutnya',
+                            onTap: () {
+                              setStateDialog(() {
+                                if (selectingYear) {
+                                  rangeStartYear += 12;
+                                } else {
+                                  tempYear++;
+                                }
+                              });
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Divider(height: 1, color: Color(0xFFF0E2C8)),
+                    // Grid 3×4 (Tahun atau Bulan) dengan transisi halus
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
+                      child: AnimatedSwitcher(
+                        duration: switchDuration,
+                        switchInCurve: KostaraMotion.standard,
+                        switchOutCurve: KostaraMotion.exit,
+                        child: selectingYear
+                            ? GridView.builder(
+                                key: ValueKey('years-$rangeStartYear'),
+                                shrinkWrap: true,
+                                physics: const NeverScrollableScrollPhysics(),
+                                gridDelegate:
+                                    const SliverGridDelegateWithFixedCrossAxisCount(
+                                      crossAxisCount: 3,
+                                      childAspectRatio: 2.15,
+                                      crossAxisSpacing: 8,
+                                      mainAxisSpacing: 8,
+                                    ),
+                                itemCount: 12,
+                                itemBuilder: (_, index) {
+                                  final year = rangeStartYear + index;
+                                  final isSelected = year == tempYear;
+                                  return KostaraPressable(
+                                    pressedScale: 0.95,
+                                    child: Material(
+                                      color: isSelected
+                                          ? _brandOrange
+                                          : Colors.transparent,
+                                      borderRadius: BorderRadius.circular(10),
+                                      clipBehavior: Clip.antiAlias,
+                                      child: InkWell(
+                                        splashColor: _brandOrange.withValues(
+                                          alpha: 0.14,
+                                        ),
+                                        highlightColor: const Color(0xFFF5EBDC),
+                                        onTap: () {
+                                          setStateDialog(() {
+                                            tempYear = year;
+                                            selectingYear = false;
+                                          });
+                                        },
+                                        child: Center(
+                                          child: Text(
+                                            '$year',
+                                            style: TextStyle(
+                                              color: isSelected
+                                                  ? Colors.white
+                                                  : const Color(0xFF2B1810),
+                                              fontWeight: isSelected
+                                                  ? FontWeight.w700
+                                                  : FontWeight.w500,
+                                              fontSize: 14,
+                                              fontFamily: 'Inter',
+                                              fontFeatures: const [
+                                                FontFeature.tabularFigures(),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                },
+                              )
+                            : GridView.builder(
+                                key: ValueKey('months-$tempYear'),
+                                shrinkWrap: true,
+                                physics: const NeverScrollableScrollPhysics(),
+                                gridDelegate:
+                                    const SliverGridDelegateWithFixedCrossAxisCount(
+                                      crossAxisCount: 3,
+                                      childAspectRatio: 2.15,
+                                      crossAxisSpacing: 8,
+                                      mainAxisSpacing: 8,
+                                    ),
+                                itemCount: 12,
+                                itemBuilder: (_, index) {
+                                  final monthIndex = index + 1;
+                                  final isSelected =
+                                      tempYear == activeYear &&
+                                      monthIndex == activeMonth;
+                                  return KostaraPressable(
+                                    pressedScale: 0.95,
+                                    child: Material(
+                                      color: isSelected
+                                          ? _brandOrange
+                                          : Colors.transparent,
+                                      borderRadius: BorderRadius.circular(10),
+                                      clipBehavior: Clip.antiAlias,
+                                      child: InkWell(
+                                        splashColor: _brandOrange.withValues(
+                                          alpha: 0.14,
+                                        ),
+                                        highlightColor: const Color(0xFFF5EBDC),
+                                        onTap: () {
+                                          setState(() {
+                                            _visibleMonth = DateTime(
+                                              tempYear,
+                                              monthIndex,
+                                            );
+                                            _filterBySelectedDate = false;
+                                          });
+                                          Navigator.of(dialogContext).pop();
+                                        },
+                                        child: Center(
+                                          child: Text(
+                                            _shortMonthNames[index],
+                                            style: TextStyle(
+                                              color: isSelected
+                                                  ? Colors.white
+                                                  : const Color(0xFF2B1810),
+                                              fontWeight: isSelected
+                                                  ? FontWeight.w700
+                                                  : FontWeight.w500,
+                                              fontSize: 14,
+                                              fontFamily: 'Inter',
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                      ),
                     ),
                   ],
                 ),
               ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: const Text(
-                    'Batal',
-                    style: TextStyle(color: _mutedText),
-                  ),
-                ),
-                ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: _brandOrange,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                  onPressed: () {
-                    setState(() {
-                      _visibleMonth = DateTime(tempYear, tempMonth);
-                      _filterBySelectedDate = false;
-                    });
-                    Navigator.of(context).pop();
-                  },
-                  child: const Text('Pilih'),
-                ),
-              ],
             );
           },
         );

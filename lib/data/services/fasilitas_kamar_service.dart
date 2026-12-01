@@ -6,6 +6,25 @@ import '../../domain/models/supabase_fasilitas_kamar_model.dart';
 class FasilitasKamarService {
   final SupabaseClient _supabase = Supabase.instance.client;
 
+  int? _parseInt(dynamic value) {
+    if (value == null) return null;
+    if (value is int) return value;
+    if (value is num) return value.toInt();
+    return int.tryParse(value.toString().trim());
+  }
+
+  JenisFasilitasModel _parseJenisFasilitas(Map<String, dynamic> map) {
+    final id = _parseInt(map['id']);
+    if (id == null) {
+      throw const FormatException('ID jenis fasilitas tidak valid.');
+    }
+    return JenisFasilitasModel(
+      id: id,
+      namaFasilitas: map['nama_fasilitas']?.toString() ?? '',
+      deskripsi: map['deskripsi']?.toString(),
+    );
+  }
+
   // =========================
   // READ FASILITAS BY KAMAR
   // =========================
@@ -19,13 +38,29 @@ class FasilitasKamarService {
         .eq('kamar_id', kamarId)
         .order('tanggal_pemasangan');
 
-    return (data as List)
-        .map(
-          (item) => SupabaseFasilitasKamarModel.fromMap(
-            Map<String, dynamic>.from(item as Map),
-          ),
-        )
-        .toList();
+    final result = <SupabaseFasilitasKamarModel>[];
+    for (final raw in (data as List)) {
+      if (raw is! Map) continue;
+      final map = Map<String, dynamic>.from(raw);
+      final id = map['id']?.toString() ?? '';
+      final jenisId = _parseInt(map['jenis_fasilitas_id']);
+      if (id.isEmpty || jenisId == null) continue;
+
+      final rawTanggal = map['tanggal_pemasangan']?.toString();
+      result.add(
+        SupabaseFasilitasKamarModel(
+          id: id,
+          kamarId: map['kamar_id']?.toString() ?? kamarId,
+          jenisFasilitasId: jenisId,
+          jumlah: _parseInt(map['jumlah']) ?? 1,
+          kondisi: map['kondisi']?.toString() ?? 'baik',
+          tanggalPemasangan: rawTanggal != null && rawTanggal.isNotEmpty
+              ? DateTime.tryParse(rawTanggal)
+              : null,
+        ),
+      );
+    }
+    return result;
   }
 
   // =========================
@@ -38,13 +73,22 @@ class FasilitasKamarService {
         .select()
         .order('nama_fasilitas');
 
-    return (data as List)
-        .map(
-          (item) => JenisFasilitasModel.fromMap(
-            Map<String, dynamic>.from(item as Map),
-          ),
-        )
-        .toList();
+    final result = <JenisFasilitasModel>[];
+    for (final raw in (data as List)) {
+      if (raw is! Map) continue;
+      final map = Map<String, dynamic>.from(raw);
+      final id = _parseInt(map['id']);
+      final nama = map['nama_fasilitas']?.toString().trim() ?? '';
+      if (id == null || nama.isEmpty) continue;
+      result.add(
+        JenisFasilitasModel(
+          id: id,
+          namaFasilitas: nama,
+          deskripsi: map['deskripsi']?.toString(),
+        ),
+      );
+    }
+    return result;
   }
 
   Future<List<JenisFasilitasModel>> ambilSemuaJenisFasilitas() {
@@ -85,9 +129,7 @@ class FasilitasKamarService {
         .select()
         .single();
 
-    return JenisFasilitasModel.fromMap(
-      Map<String, dynamic>.from(inserted),
-    );
+    return _parseJenisFasilitas(Map<String, dynamic>.from(inserted));
   }
 
   // =========================
@@ -128,9 +170,7 @@ class FasilitasKamarService {
         .select()
         .single();
 
-    return JenisFasilitasModel.fromMap(
-      Map<String, dynamic>.from(updated),
-    );
+    return _parseJenisFasilitas(Map<String, dynamic>.from(updated));
   }
 
   // =========================
@@ -162,17 +202,34 @@ class FasilitasKamarService {
     required String kamarId,
     required List<int> jenisFasilitasIds,
   }) async {
-    final existingRows = await ambilFasilitasByKamar(kamarId);
-    final desiredIds = jenisFasilitasIds.toSet();
-    final existingJenisIds = existingRows
-        .map((row) => row.jenisFasilitasId)
-        .toSet();
+    final cleanKamarId = kamarId.trim();
+    if (cleanKamarId.isEmpty) {
+      throw ArgumentError('ID kamar tidak valid.');
+    }
 
-    final toInsert = desiredIds
+    final rawExisting = await _supabase
+        .from('fasilitas_kamar')
+        .select('id, jenis_fasilitas_id')
+        .eq('kamar_id', cleanKamarId);
+
+    final existingById = <String, int>{};
+    final existingJenisIds = <int>{};
+    for (final raw in (rawExisting as List)) {
+      if (raw is! Map) continue;
+      final rowId = raw['id']?.toString();
+      final jenisId = _parseInt(raw['jenis_fasilitas_id']);
+      if (rowId == null || rowId.isEmpty || jenisId == null) continue;
+      existingById[rowId] = jenisId;
+      existingJenisIds.add(jenisId);
+    }
+
+    final desiredIds = jenisFasilitasIds.where((id) => id > 0).toSet();
+
+    final rowsToUpsert = desiredIds
         .where((id) => !existingJenisIds.contains(id))
         .map(
           (jenisId) => <String, dynamic>{
-            'kamar_id': kamarId,
+            'kamar_id': cleanKamarId,
             'jenis_fasilitas_id': jenisId,
             'jumlah': 1,
             'kondisi': 'baik',
@@ -180,17 +237,26 @@ class FasilitasKamarService {
         )
         .toList();
 
-    if (toInsert.isNotEmpty) {
-      await _supabase.from('fasilitas_kamar').insert(toInsert);
+    if (rowsToUpsert.isNotEmpty) {
+      try {
+        await _supabase.from('fasilitas_kamar').upsert(
+              rowsToUpsert,
+              onConflict: 'kamar_id,jenis_fasilitas_id',
+              ignoreDuplicates: true,
+            );
+      } on PostgrestException catch (e) {
+        if (e.code == '42P10') {
+          await _supabase.from('fasilitas_kamar').insert(rowsToUpsert);
+        } else {
+          rethrow;
+        }
+      }
     }
 
-    final toRemove = existingRows
-        .where((row) => !desiredIds.contains(row.jenisFasilitasId))
-        .toList();
-
-    for (final row in toRemove) {
+    for (final entry in existingById.entries) {
+      if (desiredIds.contains(entry.value)) continue;
       try {
-        await _supabase.from('fasilitas_kamar').delete().eq('id', row.id);
+        await _supabase.from('fasilitas_kamar').delete().eq('id', entry.key);
       } on PostgrestException catch (e) {
         final msg =
             '${e.code ?? ''} ${e.message} ${e.details ?? ''}'.toLowerCase();

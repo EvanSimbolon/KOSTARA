@@ -161,48 +161,22 @@ class _PengaturanScreenState extends State<PengaturanScreen> {
       return;
     }
 
-    final controller = TextEditingController();
+    final digitsTelp = _viewModel.profil.telp.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digitsTelp.length < 4) {
+      showSnack(
+        context,
+        'Nomor HP belum terdaftar atau kurang dari 4 digit. '
+        'Silakan lengkapi di Ubah Profil.',
+      );
+      return;
+    }
+
     final cocok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: cardCream,
-        title: const Text('Verifikasi Nomor HP'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              'Masukkan 4 digit terakhir nomor HP untuk menampilkan '
-              'informasi akun.',
-              style: TextStyle(fontSize: 12),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: controller,
-              keyboardType: TextInputType.number,
-              maxLength: 4,
-              obscureText: true,
-              decoration: fieldDecoration(hint: '4 digit terakhir'),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Batal'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: orange,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () =>
-                Navigator.pop(ctx, _cocokEmpatDigitTerakhir(controller.text)),
-            child: const Text('Tampilkan'),
-          ),
-        ],
+      builder: (_) => _DialogVerifikasiHp(
+        onVerify: _cocokEmpatDigitTerakhir,
       ),
     );
-    controller.dispose();
 
     if (!mounted) return;
     if (cocok == true) {
@@ -302,6 +276,71 @@ class _PengaturanScreenState extends State<PengaturanScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _DialogVerifikasiHp extends StatefulWidget {
+  final bool Function(String) onVerify;
+
+  const _DialogVerifikasiHp({required this.onVerify});
+
+  @override
+  State<_DialogVerifikasiHp> createState() => _DialogVerifikasiHpState();
+}
+
+class _DialogVerifikasiHpState extends State<_DialogVerifikasiHp> {
+  final TextEditingController _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _kirim() {
+    Navigator.of(context).pop(widget.onVerify(_controller.text));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: cardCream,
+      title: const Text('Verifikasi Nomor HP'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text(
+            'Masukkan 4 digit terakhir nomor HP untuk menampilkan '
+            'informasi akun.',
+            style: TextStyle(fontSize: 12),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _controller,
+            keyboardType: TextInputType.number,
+            textInputAction: TextInputAction.done,
+            maxLength: 4,
+            obscureText: true,
+            onSubmitted: (_) => _kirim(),
+            decoration: fieldDecoration(hint: '4 digit terakhir'),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Batal'),
+        ),
+        ElevatedButton(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: orange,
+            foregroundColor: Colors.white,
+          ),
+          onPressed: _kirim,
+          child: const Text('Tampilkan'),
+        ),
+      ],
     );
   }
 }

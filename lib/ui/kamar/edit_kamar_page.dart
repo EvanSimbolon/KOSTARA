@@ -1,7 +1,8 @@
-import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:belajar_dart/data/services/fasilitas_kamar_service.dart';
 import 'package:belajar_dart/data/services/kamar_service.dart';
@@ -32,7 +33,8 @@ class _EditKamarPageState extends State<EditKamarPage> {
 
   late List<String> _tipeOptions;
   late String tipeKamar;
-  File? _fotoBaru;
+  Uint8List? _fotoBaruBytes;
+  String? _fotoBaruName;
   bool isSaving = false;
 
   List<JenisFasilitasModel> _daftarJenisFasilitas = [];
@@ -172,19 +174,50 @@ class _EditKamarPageState extends State<EditKamarPage> {
     return 'Fasilitas #$id';
   }
 
+  String _formatErrorMessage(Object error) {
+    if (error is PostgrestException) {
+      final parts = <String>[error.message];
+      if (error.details != null && error.details.toString().trim().isNotEmpty) {
+        parts.add(error.details.toString().trim());
+      }
+      if (error.code != null && error.code!.trim().isNotEmpty) {
+        parts.add('kode: ${error.code}');
+      }
+      return parts.join(' — ');
+    }
+    if (error is StorageException) {
+      final code = error.statusCode;
+      if (code != null && code.trim().isNotEmpty) {
+        return '${error.message} (status: $code)';
+      }
+      return error.message;
+    }
+    final text = error.toString();
+    if (text.startsWith('Exception: ')) {
+      return text.substring('Exception: '.length);
+    }
+    return text;
+  }
+
   Future<void> _pilihFoto() async {
     try {
       final picked = await ImagePicker().pickImage(
         source: ImageSource.gallery,
         imageQuality: 80,
       );
-      if (picked != null && mounted) {
-        setState(() => _fotoBaru = File(picked.path));
-      }
+      if (picked == null) return;
+      final bytes = await picked.readAsBytes();
+      if (!mounted) return;
+      setState(() {
+        _fotoBaruBytes = bytes;
+        _fotoBaruName = picked.name;
+      });
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal memilih foto: $e')),
+        SnackBar(
+          content: Text('Gagal memilih foto: ${_formatErrorMessage(e)}'),
+        ),
       );
     }
   }
@@ -198,18 +231,28 @@ class _EditKamarPageState extends State<EditKamarPage> {
       isSaving = true;
     });
 
+    var tahap = 'memvalidasi data kamar';
     try {
       final harga = double.tryParse(
-        hargaController.text.replaceAll('.', '').replaceAll(',', ''),
+        hargaController.text
+            .trim()
+            .replaceAll('.', '')
+            .replaceAll(',', '')
+            .replaceAll(' ', ''),
       );
 
-      if (harga == null) {
+      if (harga == null || !harga.isFinite || harga < 0) {
         throw Exception('Harga sewa tidak valid.');
       }
 
       String? fotoUrl = widget.kamar.fotoUrl;
-      if (_fotoBaru != null) {
-        fotoUrl = await _service.uploadFotoKamar(_fotoBaru!, widget.kamar.kosId);
+      if (_fotoBaruBytes != null) {
+        tahap = 'mengunggah foto kamar';
+        fotoUrl = await _service.uploadFotoKamarBytes(
+          bytes: _fotoBaruBytes!,
+          kosId: widget.kamar.kosId,
+          fileName: _fotoBaruName,
+        );
       }
 
       final kamarBaru = SupabaseKamarModel(
@@ -226,9 +269,11 @@ class _EditKamarPageState extends State<EditKamarPage> {
         diperbaruiPada: widget.kamar.diperbaruiPada,
       );
 
+      tahap = 'menyimpan perubahan data kamar';
       await _service.ubahKamar(kamarBaru);
 
       if (_fasilitasLoaded) {
+        tahap = 'menyimpan fasilitas kamar';
         await _fasilitasService.simpanFasilitasUntukKamar(
           kamarId: widget.kamar.id,
           jenisFasilitasIds: List<int>.from(_selectedJenisIds),
@@ -249,7 +294,11 @@ class _EditKamarPageState extends State<EditKamarPage> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Gagal memperbarui kamar: $e'),
+          backgroundColor: const Color(0xFFB3261E),
+          duration: const Duration(seconds: 6),
+          content: Text(
+            'Gagal $tahap: ${_formatErrorMessage(e)}',
+          ),
         ),
       );
     } finally {
@@ -262,8 +311,8 @@ class _EditKamarPageState extends State<EditKamarPage> {
   }
 
   Widget _buildPreviewFoto() {
-    if (_fotoBaru != null) {
-      return Image.file(_fotoBaru!, fit: BoxFit.cover);
+    if (_fotoBaruBytes != null) {
+      return Image.memory(_fotoBaruBytes!, fit: BoxFit.cover);
     }
     if (widget.kamar.fotoUrl != null && widget.kamar.fotoUrl!.isNotEmpty) {
       return Image.network(
@@ -346,7 +395,7 @@ class _EditKamarPageState extends State<EditKamarPage> {
                   fit: StackFit.expand,
                   children: [
                     _buildPreviewFoto(),
-                    if (_fotoBaru != null ||
+                    if (_fotoBaruBytes != null ||
                         (widget.kamar.fotoUrl?.isNotEmpty ?? false))
                       Positioned(
                         right: 8,
@@ -419,11 +468,13 @@ class _EditKamarPageState extends State<EditKamarPage> {
                     (tipe) => DropdownMenuItem(value: tipe, child: Text(tipe)),
                   )
                   .toList(),
-              onChanged: (value) {
-                if (value != null) {
-                  setState(() => tipeKamar = value);
-                }
-              },
+              onChanged: isSaving
+                  ? null
+                  : (value) {
+                      if (value != null) {
+                        setState(() => tipeKamar = value);
+                      }
+                    },
             ),
 
             const SizedBox(height: 18),
@@ -451,7 +502,11 @@ class _EditKamarPageState extends State<EditKamarPage> {
                   return 'Harga sewa wajib diisi.';
                 }
                 final harga = double.tryParse(
-                  value.replaceAll('.', '').replaceAll(',', ''),
+                  value
+                      .trim()
+                      .replaceAll('.', '')
+                      .replaceAll(',', '')
+                      .replaceAll(' ', ''),
                 );
                 if (harga == null || harga < 0) {
                   return 'Masukkan harga yang valid.';
@@ -534,9 +589,14 @@ class _EditKamarPageState extends State<EditKamarPage> {
   }
 
   Widget _buildFasilitasSection() {
-    final availableJenis = _daftarJenisFasilitas
-        .where((j) => !_selectedJenisIds.contains(j.id))
-        .toList();
+    final seenAvailableIds = <int>{};
+    final availableJenis = <JenisFasilitasModel>[];
+    for (final jenis in _daftarJenisFasilitas) {
+      if (!_selectedJenisIds.contains(jenis.id) &&
+          seenAvailableIds.add(jenis.id)) {
+        availableJenis.add(jenis);
+      }
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -549,7 +609,9 @@ class _EditKamarPageState extends State<EditKamarPage> {
               style: TextStyle(fontWeight: FontWeight.w600),
             ),
             TextButton.icon(
-              onPressed: isSaving ? null : _tambahJenisBaru,
+              onPressed: isSaving || _isLoadingFasilitas || !_fasilitasLoaded
+                  ? null
+                  : _tambahJenisBaru,
               icon: const Icon(Icons.add_circle_outline, size: 18),
               label: const Text(
                 'Tambah Baru',
@@ -601,40 +663,54 @@ class _EditKamarPageState extends State<EditKamarPage> {
             ),
           )
         else ...[
-          DropdownButtonFormField<int>(
-            key: ValueKey('edit_kamar_fasilitas_$_dropdownResetKey'),
-            initialValue: null,
+          InputDecorator(
             decoration: InputDecoration(
-              hintText: availableJenis.isEmpty
-                  ? (_daftarJenisFasilitas.isEmpty
-                      ? 'Belum ada fasilitas terdaftar'
-                      : 'Semua fasilitas sudah dipilih')
-                  : 'Pilih fasilitas dari daftar',
               filled: true,
               fillColor: Colors.white,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 4,
+              ),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
             ),
-            items: availableJenis
-                .map(
-                  (jenis) => DropdownMenuItem<int>(
-                    value: jenis.id,
-                    child: Text(jenis.namaFasilitas),
-                  ),
-                )
-                .toList(),
-            onChanged: isSaving || availableJenis.isEmpty
-                ? null
-                : (value) {
-                    if (value == null) return;
-                    setState(() {
-                      if (!_selectedJenisIds.contains(value)) {
-                        _selectedJenisIds.add(value);
-                      }
-                      _dropdownResetKey++;
-                    });
-                  },
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<int>(
+                key: ValueKey('edit_kamar_fasilitas_$_dropdownResetKey'),
+                value: null,
+                isExpanded: true,
+                hint: Text(
+                  availableJenis.isEmpty
+                      ? (_daftarJenisFasilitas.isEmpty
+                          ? 'Belum ada fasilitas terdaftar'
+                          : 'Semua fasilitas sudah dipilih')
+                      : 'Pilih fasilitas dari daftar',
+                ),
+                items: availableJenis
+                    .map(
+                      (jenis) => DropdownMenuItem<int>(
+                        value: jenis.id,
+                        child: Text(
+                          jenis.namaFasilitas,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    )
+                    .toList(),
+                onChanged: isSaving || availableJenis.isEmpty
+                    ? null
+                    : (value) {
+                        if (value == null) return;
+                        setState(() {
+                          if (!_selectedJenisIds.contains(value)) {
+                            _selectedJenisIds.add(value);
+                          }
+                          _dropdownResetKey++;
+                        });
+                      },
+              ),
+            ),
           ),
           const SizedBox(height: 10),
           if (_selectedJenisIds.isEmpty)

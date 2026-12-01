@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../domain/models/supabase_kamar_model.dart';
@@ -94,14 +95,54 @@ class KamarService {
   // =========================
   // UPLOAD FOTO KAMAR
   // =========================
-  Future<String> uploadFotoKamar(File foto, String kosId) async {
-    final namaFile = foto.path.split(RegExp(r'[\\/]')).last;
-    final ekstensi = namaFile.contains('.') ? namaFile.split('.').last : 'jpg';
-    final path = '$kosId/${DateTime.now().millisecondsSinceEpoch}.$ekstensi';
+  Future<String> uploadFotoKamarBytes({
+    required Uint8List bytes,
+    required String kosId,
+    String? fileName,
+  }) async {
+    final rawName = (fileName ?? '').trim();
+    final rawExt = rawName.contains('.')
+        ? rawName.split('.').last.toLowerCase()
+        : 'jpg';
+    final (ext, contentType) = switch (rawExt) {
+      'png' => ('png', 'image/png'),
+      'webp' => ('webp', 'image/webp'),
+      'jpeg' || 'jpg' => ('jpg', 'image/jpeg'),
+      _ => ('jpg', 'image/jpeg'),
+    };
+
+    final path = '$kosId/${DateTime.now().millisecondsSinceEpoch}.$ext';
     final storage = _supabase.storage.from('foto-kamar');
 
-    await storage.upload(path, foto);
+    await storage.uploadBinary(
+      path,
+      bytes,
+      fileOptions: FileOptions(
+        contentType: contentType,
+        upsert: true,
+      ),
+    );
     return storage.getPublicUrl(path);
+  }
+
+  Future<String> uploadFotoKamar(File foto, String kosId) async {
+    final namaFile = foto.path.split(RegExp(r'[\\/]')).last;
+    final bytes = await foto.readAsBytes();
+    return uploadFotoKamarBytes(
+      bytes: bytes,
+      kosId: kosId,
+      fileName: namaFile,
+    );
+  }
+
+  bool _isMissingFotoUrlColumn(PostgrestException e) {
+    final combined =
+        '${e.code ?? ''} ${e.message} ${e.details ?? ''}'.toLowerCase();
+    return combined.contains('foto_url') &&
+        (e.code == 'PGRST204' ||
+            e.code == '42703' ||
+            combined.contains('column') ||
+            combined.contains('schema cache'));
   }
 
   // =========================
@@ -125,7 +166,7 @@ class KamarService {
           .single();
       return result['id'].toString();
     } on PostgrestException catch (e) {
-      if (kamar.fotoUrl != null && e.message.contains('foto_url')) {
+      if (kamar.fotoUrl != null && _isMissingFotoUrlColumn(e)) {
         payload.remove('foto_url');
         final result = await _supabase
             .from('kamar')
@@ -133,6 +174,11 @@ class KamarService {
             .select('id')
             .single();
         return result['id'].toString();
+      }
+      if (e.code == '23505') {
+        throw Exception(
+          'Nomor kamar "${kamar.nomorKamar}" sudah digunakan di kos ini.',
+        );
       }
       rethrow;
     }
@@ -142,6 +188,11 @@ class KamarService {
   // MENGUBAH KAMAR
   // =========================
   Future<void> ubahKamar(SupabaseKamarModel kamar) async {
+    final cleanId = kamar.id.trim();
+    if (cleanId.isEmpty) {
+      throw ArgumentError('ID kamar tidak valid.');
+    }
+
     final payload = <String, dynamic>{
       'nomor_kamar': kamar.nomorKamar,
       'tipe_kamar': kamar.tipeKamar,
@@ -151,12 +202,17 @@ class KamarService {
     };
 
     try {
-      await _supabase.from('kamar').update(payload).eq('id', kamar.id);
+      await _supabase.from('kamar').update(payload).eq('id', cleanId);
     } on PostgrestException catch (e) {
-      if (kamar.fotoUrl != null && e.message.contains('foto_url')) {
+      if (kamar.fotoUrl != null && _isMissingFotoUrlColumn(e)) {
         payload.remove('foto_url');
-        await _supabase.from('kamar').update(payload).eq('id', kamar.id);
+        await _supabase.from('kamar').update(payload).eq('id', cleanId);
         return;
+      }
+      if (e.code == '23505') {
+        throw Exception(
+          'Nomor kamar "${kamar.nomorKamar}" sudah digunakan di kos ini.',
+        );
       }
       rethrow;
     }

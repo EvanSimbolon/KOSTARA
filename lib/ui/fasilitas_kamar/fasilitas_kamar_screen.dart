@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/services/fasilitas_kamar_service.dart';
 import '../../domain/models/jenis_fasilitas_model.dart';
+import '../core/ui/kostara_form_kit.dart';
 
 class FasilitasKamarPage extends StatefulWidget {
   const FasilitasKamarPage({super.key});
@@ -127,9 +128,9 @@ class _FasilitasKamarPageState extends State<FasilitasKamarPage> {
   }
 
   Future<void> _bukaTambahFasilitas() async {
-    final hasil = await showDialog<JenisFasilitasModel>(
+    final hasil = await showTambahEditFasilitasSheet(
       context: context,
-      builder: (_) => _FormJenisFasilitasDialog(service: _service),
+      service: _service,
     );
 
     if (!mounted || hasil == null) return;
@@ -147,12 +148,10 @@ class _FasilitasKamarPageState extends State<FasilitasKamarPage> {
   }
 
   Future<void> _bukaEditFasilitas(JenisFasilitasModel item) async {
-    final hasil = await showDialog<JenisFasilitasModel>(
+    final hasil = await showTambahEditFasilitasSheet(
       context: context,
-      builder: (_) => _FormJenisFasilitasDialog(
-        service: _service,
-        initialData: item,
-      ),
+      service: _service,
+      initialData: item,
     );
 
     if (!mounted || hasil == null) return;
@@ -627,174 +626,6 @@ class _FasilitasKamarPageState extends State<FasilitasKamarPage> {
           );
         },
       ),
-    );
-  }
-}
-
-class _FormJenisFasilitasDialog extends StatefulWidget {
-  final FasilitasKamarService service;
-  final JenisFasilitasModel? initialData;
-
-  const _FormJenisFasilitasDialog({
-    required this.service,
-    this.initialData,
-  });
-
-  @override
-  State<_FormJenisFasilitasDialog> createState() =>
-      _FormJenisFasilitasDialogState();
-}
-
-class _FormJenisFasilitasDialogState extends State<_FormJenisFasilitasDialog> {
-  final _formKey = GlobalKey<FormState>();
-  late final TextEditingController _namaController;
-  late final TextEditingController _deskripsiController;
-  bool _isSaving = false;
-  String? _errorText;
-
-  bool get _isEdit => widget.initialData != null;
-
-  @override
-  void initState() {
-    super.initState();
-    _namaController = TextEditingController(
-      text: widget.initialData?.namaFasilitas ?? '',
-    );
-    _deskripsiController = TextEditingController(
-      text: widget.initialData?.deskripsi ?? '',
-    );
-  }
-
-  @override
-  void dispose() {
-    _namaController.dispose();
-    _deskripsiController.dispose();
-    super.dispose();
-  }
-
-  String _cleanError(Object error) {
-    final raw = error.toString();
-    if (raw.startsWith('Exception: ')) {
-      return raw.substring('Exception: '.length);
-    }
-    return raw;
-  }
-
-  Future<void> _simpan() async {
-    if (!_formKey.currentState!.validate()) return;
-
-    setState(() {
-      _isSaving = true;
-      _errorText = null;
-    });
-
-    try {
-      final JenisFasilitasModel hasil;
-      if (_isEdit) {
-        hasil = await widget.service.ubahJenisFasilitas(
-          id: widget.initialData!.id,
-          namaFasilitas: _namaController.text,
-          deskripsi: _deskripsiController.text,
-        );
-      } else {
-        hasil = await widget.service.tambahJenisFasilitas(
-          namaFasilitas: _namaController.text,
-          deskripsi: _deskripsiController.text,
-        );
-      }
-
-      if (!mounted) return;
-      Navigator.of(context).pop(hasil);
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _isSaving = false;
-        _errorText = _cleanError(e);
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(
-        _isEdit ? 'Edit Fasilitas' : 'Tambah Fasilitas',
-        style: const TextStyle(
-          color: Color(0xFF753924),
-          fontWeight: FontWeight.bold,
-        ),
-      ),
-      content: Form(
-        key: _formKey,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              TextFormField(
-                controller: _namaController,
-                enabled: !_isSaving,
-                textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(
-                  labelText: 'Nama Fasilitas',
-                  hintText: 'Contoh: AC, WiFi, Lemari',
-                  border: OutlineInputBorder(),
-                ),
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Nama fasilitas wajib diisi.';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _deskripsiController,
-                enabled: !_isSaving,
-                maxLines: 2,
-                decoration: const InputDecoration(
-                  labelText: 'Deskripsi (Opsional)',
-                  hintText: 'Keterangan singkat fasilitas',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              if (_errorText != null) ...[
-                const SizedBox(height: 10),
-                Text(
-                  _errorText!,
-                  style: const TextStyle(
-                    color: Color(0xFFB3261E),
-                    fontSize: 12,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: _isSaving ? null : () => Navigator.of(context).pop(),
-          child: const Text('Batal'),
-        ),
-        ElevatedButton(
-          onPressed: _isSaving ? null : _simpan,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF753924),
-            foregroundColor: Colors.white,
-          ),
-          child: _isSaving
-              ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Colors.white,
-                  ),
-                )
-              : Text(_isEdit ? 'Simpan Perubahan' : 'Simpan'),
-        ),
-      ],
     );
   }
 }

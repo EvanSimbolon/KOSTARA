@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'package:belajar_dart/ui/core/motion/kostara_motion.dart';
+import 'package:belajar_dart/ui/core/ui/kostara_form_kit.dart';
+
 import '../../data/services/maintenance_service.dart';
 import '../../domain/models/supabase_kamar_model.dart';
 import '../../domain/models/supabase_maintenance_model.dart';
@@ -198,232 +201,209 @@ class _TambahMaintenancePageState
     super.dispose();
   }
 
+  static const List<String> _statusOptions = [
+    'Terjadwal',
+    'Proses',
+    'Selesai',
+    'Dibatalkan',
+  ];
+
+  Color _statusActiveColor(String status) {
+    return switch (status.toLowerCase()) {
+      'selesai' => KostaraFormColors.success,
+      'proses' => const Color(0xFFC06A00),
+      'dibatalkan' => KostaraFormColors.danger,
+      _ => KostaraFormColors.brandBrown,
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
-    if (_isLoading) {
-      return Scaffold(
-        appBar: AppBar(
-          title: const Text(
-            'Tambah Maintenance',
-          ),
-        ),
-        body: const Center(
-          child:
-          CircularProgressIndicator(),
-        ),
-      );
-    }
-
     return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'Tambah Maintenance',
-        ),
-      ),
-      body: SingleChildScrollView(
-        padding:
-        const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment:
-          CrossAxisAlignment
-              .stretch,
-          children: [
-            DropdownButtonFormField<String>(
-              initialValue: _selectedKamarId,
-              decoration: InputDecoration(
-                labelText: 'Kamar',
-                hintText: _daftarKamar.isEmpty
-                    ? 'Belum ada kamar pada kos Anda'
-                    : null,
-                border: const OutlineInputBorder(),
-              ),
-              items: _daftarKamar.map((kamar) {
-                return DropdownMenuItem<String>(
-                  value: kamar.id,
-                  child: Text(
-                    '${kamar.nomorKamar} - ${kamar.tipeKamar ?? '-'}',
+      backgroundColor: KostaraFormColors.background,
+      bottomNavigationBar: _isLoading
+          ? null
+          : KostaraFormBottomBar(
+              primaryLabel: 'Simpan Jadwal',
+              isLoading: _isSaving,
+              onPrimaryPressed: _simpan,
+            ),
+      body: Column(
+        children: [
+          const KostaraFormHeader(
+            title: 'Tambah Maintenance',
+            subtitle: 'Buat jadwal perawatan atau perbaikan kamar',
+          ),
+          Expanded(
+            child: _isLoading
+                ? const Center(
+                    child: CircularProgressIndicator(
+                      color: KostaraFormColors.brandBrown,
+                    ),
+                  )
+                : SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        KostaraFormSectionCard(
+                          title: 'Detail Perawatan',
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const KostaraFieldLabel('Kamar'),
+                              const SizedBox(height: 8),
+                              DropdownButtonFormField<String>(
+                                initialValue: _selectedKamarId,
+                                isExpanded: true,
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w500,
+                                  color: KostaraFormColors.primaryText,
+                                ),
+                                icon: const Icon(
+                                  Icons.keyboard_arrow_down_rounded,
+                                  color: KostaraFormColors.mutedText,
+                                ),
+                                decoration: kostaraInputDecoration(
+                                  hintText: _daftarKamar.isEmpty
+                                      ? 'Belum ada kamar pada kos Anda'
+                                      : 'Pilih kamar',
+                                  prefixIcon: Icons.meeting_room_outlined,
+                                ),
+                                items: _daftarKamar.map((kamar) {
+                                  return DropdownMenuItem<String>(
+                                    value: kamar.id,
+                                    child: Text(
+                                      '${kamar.nomorKamar} · ${kamar.tipeKamar ?? '-'}',
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  );
+                                }).toList(),
+                                onChanged: _daftarKamar.isEmpty || _isSaving
+                                    ? null
+                                    : (value) {
+                                        setState(() {
+                                          _selectedKamarId = value;
+                                        });
+                                      },
+                              ),
+                              const SizedBox(height: 16),
+                              const KostaraFieldLabel('Jenis Perawatan'),
+                              const SizedBox(height: 8),
+                              TextField(
+                                controller: _jenisController,
+                                enabled: !_isSaving,
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w500,
+                                  color: KostaraFormColors.primaryText,
+                                ),
+                                decoration: kostaraInputDecoration(
+                                  hintText: 'Contoh: Servis AC, Perbaikan kran',
+                                  prefixIcon: Icons.handyman_outlined,
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              const KostaraFieldLabel('Tanggal Perawatan'),
+                              const SizedBox(height: 8),
+                              KostaraPressable(
+                                enabled: !_isSaving,
+                                pressedScale: 0.99,
+                                child: InkWell(
+                                  onTap: _isSaving ? null : _pilihTanggal,
+                                  borderRadius: BorderRadius.circular(14),
+                                  child: InputDecorator(
+                                    decoration: kostaraInputDecoration(
+                                      prefixIcon: Icons.calendar_today_rounded,
+                                      suffixIcon: const Icon(
+                                        Icons.chevron_right_rounded,
+                                        color: KostaraFormColors.mutedText,
+                                        size: 20,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      _formatTanggal(_tanggalPerawatan),
+                                      style: const TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w600,
+                                        color: KostaraFormColors.primaryText,
+                                        fontFeatures: [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              const KostaraFieldLabel(
+                                'Teknisi',
+                                optional: true,
+                              ),
+                              const SizedBox(height: 8),
+                              TextField(
+                                controller: _teknisiController,
+                                enabled: !_isSaving,
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w500,
+                                  color: KostaraFormColors.primaryText,
+                                ),
+                                decoration: kostaraInputDecoration(
+                                  hintText: 'Nama teknisi atau vendor',
+                                  prefixIcon: Icons.engineering_outlined,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        KostaraFormSectionCard(
+                          title: 'Status & Catatan',
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const KostaraFieldLabel('Status'),
+                              const SizedBox(height: 10),
+                              KostaraPillSelector<String>(
+                                options: _statusOptions,
+                                selected: _selectedStatus,
+                                enabled: !_isSaving,
+                                labelBuilder: (v) => v,
+                                activeColorBuilder: _statusActiveColor,
+                                onSelected: (value) {
+                                  setState(() => _selectedStatus = value);
+                                },
+                              ),
+                              const SizedBox(height: 16),
+                              const KostaraFieldLabel(
+                                'Catatan',
+                                optional: true,
+                              ),
+                              const SizedBox(height: 8),
+                              TextField(
+                                controller: _catatanController,
+                                enabled: !_isSaving,
+                                maxLines: 3,
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  color: KostaraFormColors.primaryText,
+                                ),
+                                decoration: kostaraInputDecoration(
+                                  hintText:
+                                      'Contoh: Pukul 10:00 WIB - Teknisi AC datang',
+                                  prefixIcon: Icons.notes_rounded,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                );
-              }).toList(),
-              onChanged: _daftarKamar.isEmpty
-                  ? null
-                  : (value) {
-                      setState(() {
-                        _selectedKamarId = value;
-                      });
-                    },
-            ),
-
-            const SizedBox(
-              height: 16,
-            ),
-
-            TextField(
-              controller:
-              _jenisController,
-              decoration:
-              const InputDecoration(
-                labelText:
-                'Jenis Perawatan',
-                hintText:
-                'Contoh: Servis AC',
-                border:
-                OutlineInputBorder(),
-              ),
-            ),
-
-            const SizedBox(
-              height: 16,
-            ),
-
-            InkWell(
-              onTap:
-              _pilihTanggal,
-              child:
-              InputDecorator(
-                decoration:
-                const InputDecoration(
-                  labelText:
-                  'Tanggal Perawatan',
-                  border:
-                  OutlineInputBorder(),
-                ),
-                child:
-                Text(
-                  _formatTanggal(
-                    _tanggalPerawatan,
-                  ),
-                ),
-              ),
-            ),
-
-            const SizedBox(
-              height: 16,
-            ),
-
-            TextField(
-              controller:
-              _teknisiController,
-              decoration:
-              const InputDecoration(
-                labelText:
-                'Teknisi',
-                hintText:
-                'Nama teknisi',
-                border:
-                OutlineInputBorder(),
-              ),
-            ),
-
-            const SizedBox(
-              height: 16,
-            ),
-
-            DropdownButtonFormField<String>(
-              initialValue: _selectedStatus,
-              decoration:
-              const InputDecoration(
-                labelText:
-                'Status',
-                border:
-                OutlineInputBorder(),
-              ),
-              items: const [
-                DropdownMenuItem(
-                  value:
-                  'Terjadwal',
-                  child:
-                  Text(
-                    'Terjadwal',
-                  ),
-                ),
-                DropdownMenuItem(
-                  value:
-                  'Proses',
-                  child:
-                  Text(
-                    'Proses',
-                  ),
-                ),
-                DropdownMenuItem(
-                  value:
-                  'Selesai',
-                  child:
-                  Text(
-                    'Selesai',
-                  ),
-                ),
-                DropdownMenuItem(
-                  value:
-                  'Dibatalkan',
-                  child:
-                  Text(
-                    'Dibatalkan',
-                  ),
-                ),
-              ],
-              onChanged:
-                  (value) {
-                if (value == null) {
-                  return;
-                }
-
-                setState(() {
-                  _selectedStatus =
-                      value;
-                });
-              },
-            ),
-
-            const SizedBox(
-              height: 16,
-            ),
-
-            TextField(
-              controller:
-              _catatanController,
-              maxLines: 3,
-              decoration:
-              const InputDecoration(
-                labelText:
-                'Catatan',
-                hintText:
-                'Contoh: Pukul 10:00 WIB - Teknisi AC datang ke kamar',
-                border:
-                OutlineInputBorder(),
-              ),
-            ),
-
-            const SizedBox(
-              height: 24,
-            ),
-
-            SizedBox(
-              height: 50,
-              child:
-              ElevatedButton(
-                onPressed:
-                _isSaving
-                    ? null
-                    : _simpan,
-                child:
-                _isSaving
-                    ? const SizedBox(
-                  width: 22,
-                  height: 22,
-                  child:
-                  CircularProgressIndicator(
-                    strokeWidth:
-                    2,
-                  ),
-                )
-                    : const Text(
-                  'Simpan',
-                ),
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

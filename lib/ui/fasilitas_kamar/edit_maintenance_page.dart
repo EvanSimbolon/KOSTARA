@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:belajar_dart/ui/core/motion/kostara_motion.dart';
+import 'package:belajar_dart/ui/core/ui/kostara_form_kit.dart';
+
 import '../../data/services/maintenance_service.dart';
 import '../../domain/models/supabase_kamar_model.dart';
 import '../../domain/models/supabase_maintenance_model.dart';
@@ -143,31 +146,61 @@ class _EditMaintenancePageState
   void _tampilkanPilihanFoto() {
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: const Color(0xFFFFFBF3),
+      backgroundColor: KostaraFormColors.cardSurface,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
       builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.camera_alt_rounded, color: Color(0xFF753924)),
-              title: const Text('Ambil Foto dari Kamera'),
-              onTap: () {
-                Navigator.pop(ctx);
-                _pilihFoto(ImageSource.camera);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.photo_library_rounded, color: Color(0xFF753924)),
-              title: const Text('Pilih Foto dari Galeri'),
-              onTap: () {
-                Navigator.pop(ctx);
-                _pilihFoto(ImageSource.gallery);
-              },
-            ),
-          ],
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 40,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFD8C5A5),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+              ),
+              ListTile(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                leading: const Icon(
+                  Icons.camera_alt_rounded,
+                  color: KostaraFormColors.brandBrown,
+                ),
+                title: const Text(
+                  'Ambil Foto dari Kamera',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _pilihFoto(ImageSource.camera);
+                },
+              ),
+              ListTile(
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                leading: const Icon(
+                  Icons.photo_library_rounded,
+                  color: KostaraFormColors.brandBrown,
+                ),
+                title: const Text(
+                  'Pilih Foto dari Galeri',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _pilihFoto(ImageSource.gallery);
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -274,111 +307,67 @@ class _EditMaintenancePageState
     );
   }
 
+  String _formatTanggal(DateTime tanggal) {
+    final day = tanggal.day.toString().padLeft(2, '0');
+    final month = tanggal.month.toString().padLeft(2, '0');
+    return '$day/$month/${tanggal.year}';
+  }
+
+  Color _statusActiveColor(String status) {
+    return switch (status.toLowerCase()) {
+      'selesai' => KostaraFormColors.success,
+      'proses' => const Color(0xFFC06A00),
+      'dibatalkan' => KostaraFormColors.danger,
+      _ => KostaraFormColors.brandBrown,
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor:
-      const Color(0xFFFFF8D8),
-      body: SafeArea(
-        child: Column(
-          children: [
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.fromLTRB(
-                16,
-                20,
-                16,
-                20,
-              ),
-              decoration: const BoxDecoration(
-                color: Color(0xFF753924),
-                borderRadius: BorderRadius.only(
-                  bottomLeft:
-                  Radius.circular(30),
-                  bottomRight:
-                  Radius.circular(30),
-                ),
-              ),
-              child: Row(
-                children: [
-                  IconButton(
-                    onPressed: () =>
-                        Navigator.pop(context),
-                    icon: const Icon(
-                      Icons.arrow_back_ios_new,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const Expanded(
-                    child: Text(
-                      'Edit Maintenance',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 20,
-                        fontWeight:
-                        FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+      backgroundColor: KostaraFormColors.background,
+      bottomNavigationBar: _isLoading
+          ? null
+          : KostaraFormBottomBar(
+              primaryLabel: 'Simpan Perubahan',
+              isLoading: _isSaving,
+              onPrimaryPressed: _simpan,
             ),
-            Expanded(
-              child: _isLoading
-                  ? const Center(
-                child:
-                CircularProgressIndicator(),
-              )
-                  : _buildForm(),
-            ),
-          ],
-        ),
+      body: Column(
+        children: [
+          const KostaraFormHeader(
+            title: 'Edit Maintenance',
+            subtitle: 'Perbarui jadwal, status, atau bukti selesai',
+          ),
+          Expanded(
+            child: _isLoading
+                ? const Center(
+                    child: CircularProgressIndicator(
+                      color: KostaraFormColors.brandBrown,
+                    ),
+                  )
+                : _buildForm(),
+          ),
+        ],
       ),
     );
   }
 
   Widget _buildForm() {
-    final bool kamarMasihAda =
-    _daftarKamar.any(
-          (kamar) => kamar.id == _kamarId,
+    final bool kamarMasihAda = _daftarKamar.any(
+      (kamar) => kamar.id == _kamarId,
     );
+    final String? selectedKamar = kamarMasihAda ? _kamarId : null;
 
-    final String? selectedKamar =
-    kamarMasihAda ? _kamarId : null;
-
-    /*
-     * FIX UTAMA:
-     *
-     * Data lama bisa saja berisi:
-     * "service ac"
-     *
-     * sedangkan daftar pilihan awal hanya:
-     * AC
-     * Kipas Angin
-     * Listrik
-     * Lainnya
-     *
-     * Flutter akan error jika value tidak ada
-     * di dalam items.
-     *
-     * Jadi nilai lama otomatis ditambahkan
-     * ke daftar pilihan.
-     */
     final List<String> jenisPerawatanOptions = [
       'AC',
       'Kipas Angin',
       'Listrik',
       'Lainnya',
     ];
-
     if (_jenisPerawatan.trim().isNotEmpty &&
-        !jenisPerawatanOptions.contains(
-          _jenisPerawatan,
-        )) {
-      jenisPerawatanOptions.insert(
-        0,
-        _jenisPerawatan,
-      );
+        !jenisPerawatanOptions.contains(_jenisPerawatan)) {
+      jenisPerawatanOptions.insert(0, _jenisPerawatan);
     }
 
     final List<String> statusOptions = [
@@ -387,405 +376,327 @@ class _EditMaintenancePageState
       'Selesai',
       'Dibatalkan',
     ];
-
-    if (_status.trim().isNotEmpty &&
-        !statusOptions.contains(_status)) {
-      statusOptions.insert(
-        0,
-        _status,
-      );
+    if (_status.trim().isNotEmpty && !statusOptions.contains(_status)) {
+      statusOptions.insert(0, _status);
     }
 
+    final bool isSelesai = _status.toLowerCase() == 'selesai';
+
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
       child: Column(
-        crossAxisAlignment:
-        CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _label('Kamar'),
-          const SizedBox(height: 8),
-
-          _dropdownContainer(
-            icon: Icons.meeting_room_rounded,
-            child: DropdownButton<String>(
-              isExpanded: true,
-              value: selectedKamar,
-              underline: const SizedBox(),
-              hint: const Text(
-                'Pilih kamar',
-              ),
-              items: _daftarKamar
-                  .map(
-                    (kamar) =>
-                    DropdownMenuItem<String>(
-                      value: kamar.id,
-                      child: Text(
-                        '${kamar.nomorKamar} - ${kamar.tipeKamar ?? 'Tanpa tipe'}',
-                      ),
-                    ),
-              )
-                  .toList(),
-              onChanged: (value) {
-                setState(() {
-                  _kamarId = value;
-                });
-              },
-            ),
-          ),
-
-          const SizedBox(height: 18),
-
-          _label('Jenis Perawatan'),
-          const SizedBox(height: 8),
-
-          _dropdownContainer(
-            icon: Icons.build_rounded,
-            child: DropdownButton<String>(
-              isExpanded: true,
-              value: _jenisPerawatan,
-              underline: const SizedBox(),
-              hint: const Text(
-                'Pilih jenis perawatan',
-              ),
-              items: jenisPerawatanOptions
-                  .map(
-                    (jenis) =>
-                    DropdownMenuItem<String>(
-                      value: jenis,
-                      child: Text(jenis),
-                    ),
-              )
-                  .toList(),
-              onChanged: (value) {
-                if (value != null) {
-                  setState(() {
-                    _jenisPerawatan =
-                        value;
-                  });
-                }
-              },
-            ),
-          ),
-
-          const SizedBox(height: 18),
-
-          _label('Tanggal Perawatan'),
-          const SizedBox(height: 8),
-
-          InkWell(
-            onTap: _pilihTanggal,
-            child: InputDecorator(
-              decoration: _decoration(
-                'Tanggal',
-                Icons.calendar_month,
-              ),
-              child: Text(
-                '${_tanggalPerawatan.day}/${_tanggalPerawatan.month}/${_tanggalPerawatan.year}',
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 18),
-
-          _label('Teknisi'),
-          const SizedBox(height: 8),
-
-          TextField(
-            controller: _teknisiController,
-            decoration: _decoration(
-              'Nama teknisi',
-              Icons.person_outline,
-            ),
-          ),
-
-          const SizedBox(height: 18),
-
-          _label('Status'),
-          const SizedBox(height: 8),
-
-          _dropdownContainer(
-            icon: Icons.flag_outlined,
-            child: DropdownButton<String>(
-              isExpanded: true,
-              value: _status,
-              underline: const SizedBox(),
-              hint: const Text(
-                'Pilih status',
-              ),
-              items: statusOptions
-                  .map(
-                    (status) =>
-                    DropdownMenuItem<String>(
-                      value: status,
-                      child: Text(status),
-                    ),
-              )
-                  .toList(),
-              onChanged: (value) {
-                if (value != null) {
-                  setState(() {
-                    _status = value;
-                  });
-                }
-              },
-            ),
-          ),
-
-          const SizedBox(height: 18),
-
-          _label('Catatan'),
-          const SizedBox(height: 8),
-
-          TextField(
-            controller: _catatanController,
-            maxLines: 4,
-            decoration: _decoration(
-              'Contoh: Pukul 10:00 WIB - Teknisi AC datang ke kamar',
-              Icons.notes_outlined,
-            ),
-          ),
-
-          const SizedBox(height: 18),
-
-          _label('Foto Bukti Verifikasi Selesai'),
-          const SizedBox(height: 6),
-          Text(
-            _status.toLowerCase() == 'selesai'
-                ? 'Unggah foto hasil perawatan sebagai bukti verifikasi selesai.'
-                : 'Opsional: tambahkan foto dokumentasi atau bukti perawatan.',
-            style: const TextStyle(fontSize: 12, color: Colors.black54),
-          ),
-          const SizedBox(height: 8),
-          GestureDetector(
-            onTap: _isSaving ? null : _tampilkanPilihanFoto,
-            child: Container(
-              height: 170,
-              width: double.infinity,
-              clipBehavior: Clip.antiAlias,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: _status.toLowerCase() == 'selesai'
-                      ? Colors.green.shade400
-                      : const Color(0xFFBDBDBD),
-                  width: _status.toLowerCase() == 'selesai' ? 1.6 : 1,
-                ),
-              ),
-              child: _fotoBaruBytes != null
-                  ? Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        Image.memory(_fotoBaruBytes!, fit: BoxFit.cover),
-                        Positioned(
-                          right: 8,
-                          top: 8,
-                          child: CircleAvatar(
-                            radius: 16,
-                            backgroundColor: Colors.black54,
-                            child: IconButton(
-                              padding: EdgeInsets.zero,
-                              icon: const Icon(
-                                Icons.close,
-                                size: 16,
-                                color: Colors.white,
-                              ),
-                              onPressed: () => setState(() {
-                                _fotoBaruBytes = null;
-                                _fotoBaruNama = null;
-                                _fotoBaruMime = null;
-                              }),
-                            ),
+          KostaraFormSectionCard(
+            title: 'Detail Perawatan',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const KostaraFieldLabel('Kamar'),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<String>(
+                  initialValue: selectedKamar,
+                  isExpanded: true,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                    color: KostaraFormColors.primaryText,
+                  ),
+                  icon: const Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    color: KostaraFormColors.mutedText,
+                  ),
+                  decoration: kostaraInputDecoration(
+                    hintText: 'Pilih kamar',
+                    prefixIcon: Icons.meeting_room_outlined,
+                  ),
+                  items: _daftarKamar
+                      .map(
+                        (kamar) => DropdownMenuItem<String>(
+                          value: kamar.id,
+                          child: Text(
+                            '${kamar.nomorKamar} · ${kamar.tipeKamar ?? 'Tanpa tipe'}',
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                      ],
-                    )
-                  : (widget.maintenance.fotoUrl != null &&
-                          widget.maintenance.fotoUrl!.isNotEmpty)
-                      ? Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            Image.network(
-                              widget.maintenance.fotoUrl!,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, _, _) => const Center(
-                                child: Icon(
-                                  Icons.broken_image_outlined,
-                                  size: 40,
-                                  color: Colors.grey,
+                      )
+                      .toList(),
+                  onChanged: _isSaving
+                      ? null
+                      : (value) {
+                          setState(() => _kamarId = value);
+                        },
+                ),
+                const SizedBox(height: 16),
+                const KostaraFieldLabel('Jenis Perawatan'),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<String>(
+                  initialValue: _jenisPerawatan,
+                  isExpanded: true,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                    color: KostaraFormColors.primaryText,
+                  ),
+                  icon: const Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    color: KostaraFormColors.mutedText,
+                  ),
+                  decoration: kostaraInputDecoration(
+                    hintText: 'Pilih jenis perawatan',
+                    prefixIcon: Icons.handyman_outlined,
+                  ),
+                  items: jenisPerawatanOptions
+                      .map(
+                        (jenis) => DropdownMenuItem<String>(
+                          value: jenis,
+                          child: Text(jenis, overflow: TextOverflow.ellipsis),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: _isSaving
+                      ? null
+                      : (value) {
+                          if (value != null) {
+                            setState(() => _jenisPerawatan = value);
+                          }
+                        },
+                ),
+                const SizedBox(height: 16),
+                const KostaraFieldLabel('Tanggal Perawatan'),
+                const SizedBox(height: 8),
+                KostaraPressable(
+                  enabled: !_isSaving,
+                  pressedScale: 0.99,
+                  child: InkWell(
+                    onTap: _isSaving ? null : _pilihTanggal,
+                    borderRadius: BorderRadius.circular(14),
+                    child: InputDecorator(
+                      decoration: kostaraInputDecoration(
+                        prefixIcon: Icons.calendar_today_rounded,
+                        suffixIcon: const Icon(
+                          Icons.chevron_right_rounded,
+                          color: KostaraFormColors.mutedText,
+                          size: 20,
+                        ),
+                      ),
+                      child: Text(
+                        _formatTanggal(_tanggalPerawatan),
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: KostaraFormColors.primaryText,
+                          fontFeatures: [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                const KostaraFieldLabel('Teknisi', optional: true),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _teknisiController,
+                  enabled: !_isSaving,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                    color: KostaraFormColors.primaryText,
+                  ),
+                  decoration: kostaraInputDecoration(
+                    hintText: 'Nama teknisi atau vendor',
+                    prefixIcon: Icons.engineering_outlined,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          KostaraFormSectionCard(
+            title: 'Status & Catatan',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const KostaraFieldLabel('Status'),
+                const SizedBox(height: 10),
+                KostaraPillSelector<String>(
+                  options: statusOptions,
+                  selected: _status,
+                  enabled: !_isSaving,
+                  labelBuilder: (v) => v,
+                  activeColorBuilder: _statusActiveColor,
+                  onSelected: (value) {
+                    setState(() => _status = value);
+                  },
+                ),
+                const SizedBox(height: 16),
+                const KostaraFieldLabel('Catatan', optional: true),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _catatanController,
+                  enabled: !_isSaving,
+                  maxLines: 3,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    color: KostaraFormColors.primaryText,
+                  ),
+                  decoration: kostaraInputDecoration(
+                    hintText:
+                        'Contoh: Pukul 10:00 WIB - Teknisi AC datang ke kamar',
+                    prefixIcon: Icons.notes_rounded,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          KostaraFormSectionCard(
+            title: 'Foto Bukti Selesai',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  isSelesai
+                      ? 'Unggah foto hasil perawatan sebagai bukti verifikasi selesai.'
+                      : 'Opsional: tambahkan foto dokumentasi atau bukti perawatan.',
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    color: KostaraFormColors.mutedText,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                KostaraPressable(
+                  enabled: !_isSaving,
+                  pressedScale: 0.985,
+                  child: GestureDetector(
+                    onTap: _isSaving ? null : _tampilkanPilihanFoto,
+                    child: Container(
+                      height: 168,
+                      width: double.infinity,
+                      clipBehavior: Clip.antiAlias,
+                      decoration: BoxDecoration(
+                        color: KostaraFormColors.inputFill,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: isSelesai
+                              ? KostaraFormColors.success.withValues(alpha: 0.6)
+                              : KostaraFormColors.inputBorder,
+                          width: isSelesai ? 1.5 : 1,
+                        ),
+                      ),
+                      child: _fotoBaruBytes != null
+                          ? Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                Image.memory(
+                                  _fotoBaruBytes!,
+                                  fit: BoxFit.cover,
                                 ),
-                              ),
-                            ),
-                            Positioned(
-                              right: 8,
-                              bottom: 8,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.black54,
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: const Text(
-                                  'Ganti Foto',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 11,
+                                Positioned(
+                                  right: 10,
+                                  top: 10,
+                                  child: CircleAvatar(
+                                    radius: 16,
+                                    backgroundColor: Colors.black54,
+                                    child: IconButton(
+                                      padding: EdgeInsets.zero,
+                                      icon: const Icon(
+                                        Icons.close_rounded,
+                                        size: 16,
+                                        color: Colors.white,
+                                      ),
+                                      onPressed: () => setState(() {
+                                        _fotoBaruBytes = null;
+                                        _fotoBaruNama = null;
+                                        _fotoBaruMime = null;
+                                      }),
+                                    ),
                                   ),
                                 ),
-                              ),
+                              ],
+                            )
+                          : (widget.maintenance.fotoUrl != null &&
+                                widget.maintenance.fotoUrl!.isNotEmpty)
+                          ? Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                Image.network(
+                                  widget.maintenance.fotoUrl!,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, _, _) => const Center(
+                                    child: Icon(
+                                      Icons.broken_image_outlined,
+                                      size: 40,
+                                      color: KostaraFormColors.mutedText,
+                                    ),
+                                  ),
+                                ),
+                                Positioned(
+                                  right: 10,
+                                  bottom: 10,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 5,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: Colors.black.withValues(
+                                        alpha: 0.65,
+                                      ),
+                                      borderRadius: BorderRadius.circular(999),
+                                    ),
+                                    child: const Text(
+                                      'Ganti Foto',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            )
+                          : Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Container(
+                                  width: 48,
+                                  height: 48,
+                                  decoration: BoxDecoration(
+                                    color: isSelesai
+                                        ? const Color(0xFFD9F3DF)
+                                        : KostaraFormColors.pillUnselected,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Icon(
+                                    Icons.add_a_photo_rounded,
+                                    size: 22,
+                                    color: isSelesai
+                                        ? KostaraFormColors.success
+                                        : KostaraFormColors.brandBrown,
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                Text(
+                                  'Ketuk untuk unggah foto bukti',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: isSelesai
+                                        ? KostaraFormColors.success
+                                        : KostaraFormColors.primaryText,
+                                  ),
+                                ),
+                              ],
                             ),
-                          ],
-                        )
-                      : Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.add_a_photo_rounded,
-                              size: 36,
-                              color: _status.toLowerCase() == 'selesai'
-                                  ? Colors.green.shade700
-                                  : const Color(0xFF753924),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              'Ketuk untuk unggah foto bukti selesai',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: _status.toLowerCase() == 'selesai'
-                                    ? Colors.green.shade700
-                                    : const Color(0xFF753924),
-                              ),
-                            ),
-                          ],
-                        ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
-
-          const SizedBox(height: 22),
-
-          SizedBox(
-            width: double.infinity,
-            height: 52,
-            child: ElevatedButton(
-              onPressed: _isSaving ? null : _simpan,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF753924),
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-              ),
-              child: _isSaving
-                  ? const SizedBox(
-                width: 24,
-                height: 24,
-                child:
-                CircularProgressIndicator(
-                  color: Colors.white,
-                  strokeWidth: 2,
-                ),
-              )
-                  : const Text(
-                'Simpan Perubahan',
-                style: TextStyle(
-                  fontWeight:
-                  FontWeight.bold,
-                  fontSize: 16,
-                ),
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 20),
         ],
-      ),
-    );
-  }
-
-  Widget _dropdownContainer({
-    required IconData icon,
-    required Widget child,
-  }) {
-    return Container(
-      padding:
-      const EdgeInsets.symmetric(
-        horizontal: 12,
-      ),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius:
-        BorderRadius.circular(14),
-        border: Border.all(
-          color: const Color(0xFFBDBDBD),
-        ),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            icon,
-            color:
-            const Color(0xFFB57514),
-          ),
-          const SizedBox(width: 10),
-          Expanded(child: child),
-        ],
-      ),
-    );
-  }
-
-  Widget _label(String text) {
-    return Text(
-      text,
-      style: const TextStyle(
-        fontWeight:
-        FontWeight.bold,
-        color:
-        Color(0xFF753924),
-        fontSize: 16,
-      ),
-    );
-  }
-
-  InputDecoration _decoration(
-      String hint,
-      IconData icon,
-      ) {
-    return InputDecoration(
-      hintText: hint,
-      prefixIcon: Icon(
-        icon,
-        color:
-        const Color(0xFFB57514),
-      ),
-      filled: true,
-      fillColor: Colors.white,
-      border: OutlineInputBorder(
-        borderRadius:
-        BorderRadius.circular(14),
-        borderSide: const BorderSide(
-          color: Color(0xFFBDBDBD),
-        ),
-      ),
-      enabledBorder:
-      OutlineInputBorder(
-        borderRadius:
-        BorderRadius.circular(14),
-        borderSide: const BorderSide(
-          color: Color(0xFFBDBDBD),
-        ),
-      ),
-      focusedBorder:
-      OutlineInputBorder(
-        borderRadius:
-        BorderRadius.circular(14),
-        borderSide: const BorderSide(
-          color: Color(0xFF753924),
-          width: 2,
-        ),
       ),
     );
   }

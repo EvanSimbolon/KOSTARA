@@ -7,6 +7,8 @@ import 'package:belajar_dart/data/services/fasilitas_kamar_service.dart';
 import 'package:belajar_dart/data/services/kamar_service.dart';
 import 'package:belajar_dart/domain/models/jenis_fasilitas_model.dart';
 import 'package:belajar_dart/domain/models/supabase_kamar_model.dart';
+import 'package:belajar_dart/ui/core/motion/kostara_motion.dart';
+import 'package:belajar_dart/ui/core/ui/kostara_form_kit.dart';
 
 class TambahKamarPage extends StatefulWidget {
   const TambahKamarPage({super.key});
@@ -73,10 +75,9 @@ class _TambahKamarPageState extends State<TambahKamarPage> {
   }
 
   Future<void> _tambahJenisBaru() async {
-    final hasil = await showDialog<JenisFasilitasModel>(
+    final hasil = await showTambahEditFasilitasSheet(
       context: context,
-      builder: (_) =>
-          _TambahJenisFasilitasDialog(service: _fasilitasService),
+      service: _fasilitasService,
     );
 
     if (!mounted || hasil == null) return;
@@ -217,534 +218,452 @@ class _TambahKamarPageState extends State<TambahKamarPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFFFF8D8),
-      appBar: AppBar(
-        backgroundColor: const Color(0xFF753924),
-        foregroundColor: Colors.white,
-        title: const Text(
-          'Tambah Kamar',
-          style: TextStyle(fontWeight: FontWeight.bold),
+      backgroundColor: KostaraFormColors.background,
+      bottomNavigationBar: KostaraFormBottomBar(
+        primaryLabel: 'Simpan Kamar',
+        isLoading: isSaving,
+        onPrimaryPressed: simpanKamar,
+      ),
+      body: Column(
+        children: [
+          const KostaraFormHeader(
+            title: 'Tambah Kamar',
+            subtitle: 'Tambahkan unit kamar baru beserta fasilitas',
+          ),
+          Expanded(
+            child: Form(
+              key: _formKey,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _buildFotoCard(),
+                    const SizedBox(height: 14),
+                    _buildInformasiCard(),
+                    const SizedBox(height: 14),
+                    _buildFasilitasCard(),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFotoCard() {
+    return KostaraFormSectionCard(
+      title: 'Foto Kamar',
+      trailing: const Text(
+        'Opsional',
+        style: TextStyle(
+          fontSize: 11.5,
+          fontWeight: FontWeight.w500,
+          color: KostaraFormColors.mutedText,
         ),
       ),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
-            const Text(
-              'Informasi Kamar',
-              style: TextStyle(
-                color: Color(0xFF753924),
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
+      child: KostaraPressable(
+        enabled: !isSaving,
+        pressedScale: 0.99,
+        child: GestureDetector(
+          onTap: isSaving ? null : _pilihFoto,
+          child: Container(
+            height: 168,
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: KostaraFormColors.inputFill,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: KostaraFormColors.inputBorder,
+                width: 1,
               ),
             ),
-
-            const SizedBox(height: 16),
-
-            // FOTO KAMAR
-            const Text(
-              'Foto Kamar',
-              style: TextStyle(fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 8),
-            GestureDetector(
-              onTap: isSaving ? null : _pilihFoto,
-              child: Container(
-                height: 160,
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFDEC9A4)),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: _fotoDipilih != null
-                    ? Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          Image.file(_fotoDipilih!, fit: BoxFit.cover),
-                          Positioned(
-                            right: 8,
-                            top: 8,
-                            child: CircleAvatar(
-                              radius: 16,
-                              backgroundColor: Colors.black54,
-                              child: IconButton(
-                                padding: EdgeInsets.zero,
-                                icon: const Icon(
-                                  Icons.close,
-                                  size: 16,
-                                  color: Colors.white,
-                                ),
-                                onPressed: () =>
-                                    setState(() => _fotoDipilih = null),
+            clipBehavior: Clip.antiAlias,
+            child: _fotoDipilih != null
+                ? Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Image.file(_fotoDipilih!, fit: BoxFit.cover),
+                      Positioned(
+                        left: 10,
+                        bottom: 10,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.56),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.photo_camera_outlined,
+                                size: 14,
+                                color: Colors.white,
                               ),
-                            ),
+                              SizedBox(width: 5),
+                              Text(
+                                'Ganti Foto',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
                           ),
-                        ],
-                      )
-                    : const Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.add_a_photo_outlined,
-                            size: 36,
-                            color: Color(0xFF753924),
-                          ),
-                          SizedBox(height: 8),
-                          Text(
-                            'Ketuk untuk tambah foto kamar',
-                            style: TextStyle(
-                              color: Color(0xFF753924),
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
-              ),
-            ),
-
-            const SizedBox(height: 18),
-
-            // NOMOR KAMAR
-            const Text(
-              'Nomor Kamar',
-              style: TextStyle(fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 8),
-            TextFormField(
-              controller: nomorController,
-              decoration: InputDecoration(
-                hintText: 'Contoh: A05',
-                filled: true,
-                fillColor: Colors.white,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              validator: (value) {
-                if (value == null || value.trim().isEmpty) {
-                  return 'Nomor kamar wajib diisi.';
-                }
-                return null;
-              },
-            ),
-
-            const SizedBox(height: 18),
-
-            // TIPE KAMAR
-            const Text(
-              'Tipe Kamar',
-              style: TextStyle(fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 8),
-            DropdownButtonFormField<String>(
-              initialValue: tipeKamar,
-              decoration: InputDecoration(
-                filled: true,
-                fillColor: Colors.white,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              items: _tipeOptions
-                  .map(
-                    (tipe) => DropdownMenuItem(value: tipe, child: Text(tipe)),
-                  )
-                  .toList(),
-              onChanged: (value) {
-                if (value != null) {
-                  setState(() => tipeKamar = value);
-                }
-              },
-            ),
-
-            const SizedBox(height: 18),
-
-            // HARGA
-            const Text(
-              'Harga Sewa Bulanan',
-              style: TextStyle(fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 8),
-            TextFormField(
-              controller: hargaController,
-              keyboardType: TextInputType.number,
-              decoration: InputDecoration(
-                hintText: 'Contoh: 1000000',
-                prefixText: 'Rp ',
-                filled: true,
-                fillColor: Colors.white,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              validator: (value) {
-                if (value == null || value.trim().isEmpty) {
-                  return 'Harga sewa wajib diisi.';
-                }
-                final harga = double.tryParse(
-                  value.replaceAll('.', '').replaceAll(',', ''),
-                );
-                if (harga == null || harga < 0) {
-                  return 'Masukkan harga yang valid.';
-                }
-                return null;
-              },
-            ),
-
-            const SizedBox(height: 18),
-
-            // DESKRIPSI
-            const Text(
-              'Deskripsi',
-              style: TextStyle(fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 8),
-            TextFormField(
-              controller: deskripsiController,
-              maxLines: 4,
-              decoration: InputDecoration(
-                hintText: 'Contoh: Kamar standar dengan fasilitas dasar',
-                filled: true,
-                fillColor: Colors.white,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-            ),
-
-            const SizedBox(height: 18),
-
-            // FASILITAS KAMAR
-            _buildFasilitasSection(),
-
-            const SizedBox(height: 30),
-
-            // TOMBOL
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: isSaving
-                        ? null
-                        : () => Navigator.of(context).pop(),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFF753924),
-                      side: const BorderSide(color: Color(0xFF753924)),
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                    ),
-                    child: const Text('Batal'),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: ElevatedButton(
-                    onPressed: isSaving ? null : simpanKamar,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFFFFB22C),
-                      foregroundColor: const Color(0xFF5A2A06),
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                    ),
-                    child: isSaving
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Text(
-                            'Simpan',
-                            style: TextStyle(fontWeight: FontWeight.bold),
+                      Positioned(
+                        right: 10,
+                        top: 10,
+                        child: GestureDetector(
+                          onTap: isSaving
+                              ? null
+                              : () => setState(() => _fotoDipilih = null),
+                          child: Container(
+                            width: 32,
+                            height: 32,
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              shape: BoxShape.circle,
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.14),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
+                            ),
+                            child: const Icon(
+                              Icons.close_rounded,
+                              size: 17,
+                              color: KostaraFormColors.primaryText,
+                            ),
                           ),
+                        ),
+                      ),
+                    ],
+                  )
+                : Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Container(
+                        width: 48,
+                        height: 48,
+                        decoration: const BoxDecoration(
+                          color: KostaraFormColors.pillUnselected,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.add_a_photo_outlined,
+                          size: 22,
+                          color: KostaraFormColors.brandBrown,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      const Text(
+                        'Tambah Foto Kamar',
+                        style: TextStyle(
+                          color: KostaraFormColors.primaryText,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      const Text(
+                        'Ketuk untuk memilih dari galeri',
+                        style: TextStyle(
+                          color: KostaraFormColors.mutedText,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-              ],
-            ),
-          ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildFasilitasSection() {
-    final availableJenis = _daftarJenisFasilitas
-        .where((j) => !_selectedJenisIds.contains(j.id))
-        .toList();
+  Widget _buildInformasiCard() {
+    return KostaraFormSectionCard(
+      title: 'Informasi Kamar',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const KostaraFieldLabel('Nomor Kamar'),
+          const SizedBox(height: 8),
+          TextFormField(
+            controller: nomorController,
+            enabled: !isSaving,
+            textCapitalization: TextCapitalization.characters,
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: KostaraFormColors.primaryText,
+            ),
+            decoration: kostaraInputDecoration(
+              hintText: 'Contoh: A05',
+              prefixIcon: Icons.meeting_room_outlined,
+            ),
+            validator: (value) {
+              if (value == null || value.trim().isEmpty) {
+                return 'Nomor kamar wajib diisi.';
+              }
+              return null;
+            },
+          ),
+          const SizedBox(height: 16),
+          const KostaraFieldLabel('Tipe Kamar'),
+          const SizedBox(height: 8),
+          KostaraPillSelector<String>(
+            options: _tipeOptions,
+            selected: tipeKamar,
+            enabled: !isSaving,
+            labelBuilder: (value) => value,
+            onSelected: (value) {
+              setState(() => tipeKamar = value);
+            },
+          ),
+          const SizedBox(height: 16),
+          const KostaraFieldLabel('Harga Sewa Bulanan'),
+          const SizedBox(height: 8),
+          TextFormField(
+            controller: hargaController,
+            enabled: !isSaving,
+            keyboardType: TextInputType.number,
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: KostaraFormColors.primaryText,
+              fontFeatures: [FontFeature.tabularFigures()],
+            ),
+            decoration: kostaraInputDecoration(
+              hintText: 'Contoh: 1000000',
+              prefixText: 'Rp ',
+            ),
+            validator: (value) {
+              if (value == null || value.trim().isEmpty) {
+                return 'Harga sewa wajib diisi.';
+              }
+              final harga = double.tryParse(
+                value.replaceAll('.', '').replaceAll(',', ''),
+              );
+              if (harga == null || harga < 0) {
+                return 'Masukkan harga yang valid.';
+              }
+              return null;
+            },
+          ),
+          const SizedBox(height: 16),
+          const KostaraFieldLabel('Deskripsi', optional: true),
+          const SizedBox(height: 8),
+          TextFormField(
+            controller: deskripsiController,
+            enabled: !isSaving,
+            maxLines: 3,
+            minLines: 2,
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w400,
+              color: KostaraFormColors.primaryText,
+            ),
+            decoration: kostaraInputDecoration(
+              hintText: 'Contoh: Kamar standar dengan fasilitas dasar',
+              prefixIcon: Icons.notes_rounded,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            const Text(
-              'Fasilitas Kamar',
-              style: TextStyle(fontWeight: FontWeight.w600),
-            ),
-            TextButton.icon(
-              onPressed: isSaving ? null : _tambahJenisBaru,
-              icon: const Icon(Icons.add_circle_outline, size: 18),
-              label: const Text(
-                'Tambah Baru',
-                style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-              ),
-              style: TextButton.styleFrom(
-                foregroundColor: const Color(0xFF753924),
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                minimumSize: Size.zero,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        if (_isLoadingFasilitas)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 8),
-            child: LinearProgressIndicator(
-              color: Color(0xFF753924),
-              backgroundColor: Color(0xFFFFE9A8),
-            ),
-          )
-        else if (_fasilitasError != null)
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(12),
+  Widget _buildFasilitasCard() {
+    final seenAvailableIds = <int>{};
+    final availableJenis = <JenisFasilitasModel>[];
+    for (final jenis in _daftarJenisFasilitas) {
+      if (!_selectedJenisIds.contains(jenis.id) &&
+          seenAvailableIds.add(jenis.id)) {
+        availableJenis.add(jenis);
+      }
+    }
+
+    return KostaraFormSectionCard(
+      title: 'Fasilitas Kamar',
+      trailing: KostaraPressable(
+        enabled: !isSaving,
+        pressedScale: 0.95,
+        child: GestureDetector(
+          onTap: isSaving ? null : _tambahJenisBaru,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
             decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFFDEC9A4)),
+              color: KostaraFormColors.pillUnselected,
+              borderRadius: BorderRadius.circular(999),
             ),
-            child: Row(
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Expanded(
-                  child: Text(
-                    _fasilitasError!,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: Color(0xFFB3261E),
-                    ),
-                  ),
+                Icon(
+                  Icons.add_rounded,
+                  size: 15,
+                  color: KostaraFormColors.brandBrown,
                 ),
-                TextButton(
-                  onPressed: _loadJenisFasilitas,
-                  child: const Text('Coba Lagi'),
+                SizedBox(width: 4),
+                Text(
+                  'Tambah Baru',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: KostaraFormColors.brandBrown,
+                  ),
                 ),
               ],
             ),
-          )
-        else ...[
-          DropdownButtonFormField<int>(
-            key: ValueKey('tambah_kamar_fasilitas_$_dropdownResetKey'),
-            initialValue: null,
-            decoration: InputDecoration(
-              hintText: availableJenis.isEmpty
-                  ? (_daftarJenisFasilitas.isEmpty
-                      ? 'Belum ada fasilitas terdaftar'
-                      : 'Semua fasilitas sudah dipilih')
-                  : 'Pilih fasilitas dari daftar',
-              filled: true,
-              fillColor: Colors.white,
-              border: OutlineInputBorder(
+          ),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (_isLoadingFasilitas)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(999),
+                child: const LinearProgressIndicator(
+                  minHeight: 5,
+                  color: KostaraFormColors.brandBrown,
+                  backgroundColor: KostaraFormColors.pillUnselected,
+                ),
+              ),
+            )
+          else if (_fasilitasError != null)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: KostaraFormColors.danger.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(12),
               ),
-            ),
-            items: availableJenis
-                .map(
-                  (jenis) => DropdownMenuItem<int>(
-                    value: jenis.id,
-                    child: Text(jenis.namaFasilitas),
-                  ),
-                )
-                .toList(),
-            onChanged: isSaving || availableJenis.isEmpty
-                ? null
-                : (value) {
-                    if (value == null) return;
-                    setState(() {
-                      if (!_selectedJenisIds.contains(value)) {
-                        _selectedJenisIds.add(value);
-                      }
-                      _dropdownResetKey++;
-                    });
-                  },
-          ),
-          const SizedBox(height: 10),
-          if (_selectedJenisIds.isEmpty)
-            const Text(
-              'Belum ada fasilitas dipilih (opsional).',
-              style: TextStyle(fontSize: 12, color: Colors.black54),
-            )
-          else
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              children: _selectedJenisIds.map((jenisId) {
-                return Chip(
-                  label: Text(
-                    _namaJenisFasilitas(jenisId),
-                    style: const TextStyle(
-                      color: Color(0xFF753924),
-                      fontWeight: FontWeight.w600,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _fasilitasError!,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: KostaraFormColors.danger,
+                      ),
                     ),
                   ),
-                  backgroundColor: const Color(0xFFFFE9A8),
-                  side: const BorderSide(color: Color(0xFFDEC9A4)),
-                  deleteIcon: const Icon(
-                    Icons.close,
-                    size: 18,
-                    color: Color(0xFF753924),
+                  TextButton(
+                    onPressed: _loadJenisFasilitas,
+                    style: TextButton.styleFrom(
+                      foregroundColor: KostaraFormColors.brandBrown,
+                    ),
+                    child: const Text(
+                      'Coba Lagi',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
                   ),
-                  onDeleted: isSaving
+                ],
+              ),
+            )
+          else ...[
+            InputDecorator(
+              decoration: kostaraInputDecoration(
+                prefixIcon: Icons.chair_alt_rounded,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 2,
+                ),
+              ),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<int>(
+                  key: ValueKey('tambah_kamar_fasilitas_$_dropdownResetKey'),
+                  value: null,
+                  isExpanded: true,
+                  icon: const Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    color: KostaraFormColors.mutedText,
+                  ),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                    color: KostaraFormColors.primaryText,
+                  ),
+                  hint: Text(
+                    availableJenis.isEmpty
+                        ? (_daftarJenisFasilitas.isEmpty
+                            ? 'Belum ada fasilitas terdaftar'
+                            : 'Semua fasilitas sudah dipilih')
+                        : 'Pilih fasilitas dari daftar',
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      color: Color(0xFF9C8D7C),
+                    ),
+                  ),
+                  items: availableJenis
+                      .map(
+                        (jenis) => DropdownMenuItem<int>(
+                          value: jenis.id,
+                          child: Text(
+                            jenis.namaFasilitas,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: isSaving || availableJenis.isEmpty
                       ? null
-                      : () {
+                      : (value) {
+                          if (value == null) return;
                           setState(() {
-                            _selectedJenisIds.remove(jenisId);
+                            if (!_selectedJenisIds.contains(value)) {
+                              _selectedJenisIds.add(value);
+                            }
                             _dropdownResetKey++;
                           });
                         },
-                );
-              }).toList(),
+                ),
+              ),
             ),
+            const SizedBox(height: 12),
+            if (_selectedJenisIds.isEmpty)
+              const Text(
+                'Belum ada fasilitas dipilih (opsional).',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: KostaraFormColors.mutedText,
+                ),
+              )
+            else
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: _selectedJenisIds.map((jenisId) {
+                  return KostaraRemovablePill(
+                    label: _namaJenisFasilitas(jenisId),
+                    enabled: !isSaving,
+                    onRemove: () {
+                      setState(() {
+                        _selectedJenisIds.remove(jenisId);
+                        _dropdownResetKey++;
+                      });
+                    },
+                  );
+                }).toList(),
+              ),
+          ],
         ],
-      ],
-    );
-  }
-}
-
-class _TambahJenisFasilitasDialog extends StatefulWidget {
-  final FasilitasKamarService service;
-
-  const _TambahJenisFasilitasDialog({required this.service});
-
-  @override
-  State<_TambahJenisFasilitasDialog> createState() =>
-      _TambahJenisFasilitasDialogState();
-}
-
-class _TambahJenisFasilitasDialogState
-    extends State<_TambahJenisFasilitasDialog> {
-  final _formKey = GlobalKey<FormState>();
-  final _namaController = TextEditingController();
-  final _deskripsiController = TextEditingController();
-  bool _isSaving = false;
-  String? _errorText;
-
-  @override
-  void dispose() {
-    _namaController.dispose();
-    _deskripsiController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _simpan() async {
-    if (!_formKey.currentState!.validate()) return;
-
-    setState(() {
-      _isSaving = true;
-      _errorText = null;
-    });
-
-    try {
-      final hasil = await widget.service.tambahJenisFasilitas(
-        namaFasilitas: _namaController.text,
-        deskripsi: _deskripsiController.text,
-      );
-
-      if (!mounted) return;
-      Navigator.of(context).pop(hasil);
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _isSaving = false;
-        _errorText = 'Gagal menyimpan jenis fasilitas: $e';
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text(
-        'Tambah Jenis Fasilitas',
-        style: TextStyle(
-          color: Color(0xFF753924),
-          fontWeight: FontWeight.bold,
-        ),
       ),
-      content: Form(
-        key: _formKey,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              TextFormField(
-                controller: _namaController,
-                enabled: !_isSaving,
-                textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(
-                  labelText: 'Nama Fasilitas',
-                  hintText: 'Contoh: AC, WiFi, Lemari',
-                  border: OutlineInputBorder(),
-                ),
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Nama fasilitas wajib diisi.';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _deskripsiController,
-                enabled: !_isSaving,
-                maxLines: 2,
-                decoration: const InputDecoration(
-                  labelText: 'Deskripsi (Opsional)',
-                  hintText: 'Keterangan singkat fasilitas',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              if (_errorText != null) ...[
-                const SizedBox(height: 10),
-                Text(
-                  _errorText!,
-                  style: const TextStyle(
-                    color: Color(0xFFB3261E),
-                    fontSize: 12,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: _isSaving ? null : () => Navigator.of(context).pop(),
-          child: const Text('Batal'),
-        ),
-        ElevatedButton(
-          onPressed: _isSaving ? null : _simpan,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF753924),
-            foregroundColor: Colors.white,
-          ),
-          child: _isSaving
-              ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Colors.white,
-                  ),
-                )
-              : const Text('Simpan'),
-        ),
-      ],
     );
   }
 }

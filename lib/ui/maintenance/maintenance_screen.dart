@@ -44,17 +44,22 @@ class _MaintenancePageState
     });
 
     try {
-      final maintenance =
-      await _service.getMaintenance();
+      final results = await Future.wait([
+        _service.ambilSemuaMaintenance(),
+        _service.getKamar(),
+      ]);
 
-      final kamar =
-      await _service.getKamar();
+      final maintenance = results[0] as List<SupabaseMaintenanceModel>;
+      final kamar = results[1] as List<SupabaseKamarModel>;
+      final kamarIdsMilikSendiri = kamar.map((k) => k.id).toSet();
+      final maintenanceMilikSendiri = maintenance
+          .where((m) => kamarIdsMilikSendiri.contains(m.kamarId))
+          .toList();
 
       if (!mounted) return;
 
       setState(() {
-        _daftarMaintenance =
-            maintenance;
+        _daftarMaintenance = maintenanceMilikSendiri;
         _daftarKamar = kamar;
         _isLoading = false;
       });
@@ -72,7 +77,11 @@ class _MaintenancePageState
   String namaKamar(String kamarId) {
     for (final kamar in _daftarKamar) {
       if (kamar.id == kamarId) {
-        return kamar.nomorKamar;
+        final nomor = kamar.nomorKamar.trim();
+        if (nomor.toLowerCase().startsWith('kamar')) {
+          return nomor;
+        }
+        return 'Kamar $nomor';
       }
     }
 
@@ -89,6 +98,7 @@ class _MaintenancePageState
       ),
     );
 
+    if (!mounted) return;
     if (result == true) {
       await _loadData();
     }
@@ -108,6 +118,7 @@ class _MaintenancePageState
       ),
     );
 
+    if (!mounted) return;
     if (result == true) {
       await _loadData();
     }
@@ -161,8 +172,8 @@ class _MaintenancePageState
       await _service
           .hapusMaintenance(id);
 
+      if (!mounted) return;
       await _loadData();
-
       if (!mounted) return;
 
       ScaffoldMessenger.of(context)
@@ -252,7 +263,7 @@ class _MaintenancePageState
               child: Image.network(
                 url,
                 fit: BoxFit.contain,
-                errorBuilder: (_, __, ___) => const Padding(
+                errorBuilder: (_, _, _) => const Padding(
                   padding: EdgeInsets.all(24),
                   child: Text(
                     'Gagal memuat foto verifikasi.',
@@ -523,7 +534,7 @@ class _MaintenancePageState
                               height: 150,
                               width: double.infinity,
                               fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => Container(
+                              errorBuilder: (_, _, _) => Container(
                                 height: 80,
                                 color: Colors.grey.shade200,
                                 alignment: Alignment.center,

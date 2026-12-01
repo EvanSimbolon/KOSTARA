@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -39,7 +39,9 @@ class _EditMaintenancePageState
   late String _jenisPerawatan;
   late String _status;
   late DateTime _tanggalPerawatan;
-  File? _fotoBaru;
+  Uint8List? _fotoBaruBytes;
+  String? _fotoBaruNama;
+  String? _fotoBaruMime;
 
   bool _isLoading = true;
   bool _isSaving = false;
@@ -76,18 +78,7 @@ class _EditMaintenancePageState
 
   Future<void> _loadKamar() async {
     try {
-      final data = await Supabase.instance.client
-          .from('kamar')
-          .select()
-          .order('nomor_kamar');
-
-      final kamar = (data as List)
-          .map(
-            (item) => SupabaseKamarModel.fromMap(
-          Map<String, dynamic>.from(item),
-        ),
-      )
-          .toList();
+      final kamar = await _service.getKamar();
 
       if (!mounted) return;
 
@@ -116,6 +107,7 @@ class _EditMaintenancePageState
       lastDate: DateTime(2100),
     );
 
+    if (!mounted) return;
     if (hasil != null) {
       setState(() {
         _tanggalPerawatan = hasil;
@@ -128,10 +120,20 @@ class _EditMaintenancePageState
       final picked = await ImagePicker().pickImage(
         source: source,
         imageQuality: 80,
+        maxWidth: 1600,
       );
-      if (picked != null && mounted) {
-        setState(() => _fotoBaru = File(picked.path));
+      if (picked == null) return;
+      final bytes = await picked.readAsBytes();
+      if (!mounted) return;
+      if (bytes.isEmpty) {
+        _pesan('Foto tidak valid atau kosong.');
+        return;
       }
+      setState(() {
+        _fotoBaruBytes = bytes;
+        _fotoBaruNama = picked.name;
+        _fotoBaruMime = picked.mimeType;
+      });
     } catch (e) {
       if (!mounted) return;
       _pesan('Gagal memilih foto: $e');
@@ -193,8 +195,13 @@ class _EditMaintenancePageState
 
     try {
       String? fotoUrl = widget.maintenance.fotoUrl;
-      if (_fotoBaru != null) {
-        fotoUrl = await _service.uploadFotoVerifikasi(_fotoBaru!, _kamarId!);
+      if (_fotoBaruBytes != null) {
+        fotoUrl = await _service.uploadFotoVerifikasi(
+          bytes: _fotoBaruBytes!,
+          kamarId: _kamarId!,
+          fileName: _fotoBaruNama,
+          mimeType: _fotoBaruMime,
+        );
       }
 
       final data = SupabaseMaintenanceModel(
@@ -212,7 +219,7 @@ class _EditMaintenancePageState
         fotoUrl: fotoUrl,
       );
 
-      await _service.ubahMaintenance(data);
+      await _service.updateMaintenance(data);
 
       if (!mounted) return;
 
@@ -226,6 +233,26 @@ class _EditMaintenancePageState
       );
 
       Navigator.pop(context, true);
+    } on StorageException catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _isSaving = false;
+      });
+
+      _pesan(
+        'Gagal mengunggah foto verifikasi: ${e.message}',
+      );
+    } on PostgrestException catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _isSaving = false;
+      });
+
+      _pesan(
+        'Gagal menyimpan perubahan maintenance: ${e.message}',
+      );
     } catch (e) {
       if (!mounted) return;
 
@@ -356,7 +383,7 @@ class _EditMaintenancePageState
 
     final List<String> statusOptions = [
       'Terjadwal',
-      'Berlangsung',
+      'Proses',
       'Selesai',
       'Dibatalkan',
     ];
@@ -513,7 +540,7 @@ class _EditMaintenancePageState
             controller: _catatanController,
             maxLines: 4,
             decoration: _decoration(
-              'Catatan',
+              'Contoh: Pukul 10:00 WIB - Teknisi AC datang ke kamar',
               Icons.notes_outlined,
             ),
           ),
@@ -525,7 +552,7 @@ class _EditMaintenancePageState
           Text(
             _status.toLowerCase() == 'selesai'
                 ? 'Unggah foto hasil perawatan sebagai bukti verifikasi selesai.'
-                : 'Opsional: tambahkan foto dokumentasi atau bukti perawatan selesai.',
+                : 'Opsional: tambahkan foto dokumentasi atau bukti perawatan.',
             style: const TextStyle(fontSize: 12, color: Colors.black54),
           ),
           const SizedBox(height: 8),
@@ -545,11 +572,11 @@ class _EditMaintenancePageState
                   width: _status.toLowerCase() == 'selesai' ? 1.6 : 1,
                 ),
               ),
-              child: _fotoBaru != null
+              child: _fotoBaruBytes != null
                   ? Stack(
                       fit: StackFit.expand,
                       children: [
-                        Image.file(_fotoBaru!, fit: BoxFit.cover),
+                        Image.memory(_fotoBaruBytes!, fit: BoxFit.cover),
                         Positioned(
                           right: 8,
                           top: 8,
@@ -563,8 +590,11 @@ class _EditMaintenancePageState
                                 size: 16,
                                 color: Colors.white,
                               ),
-                              onPressed: () =>
-                                  setState(() => _fotoBaru = null),
+                              onPressed: () => setState(() {
+                                _fotoBaruBytes = null;
+                                _fotoBaruNama = null;
+                                _fotoBaruMime = null;
+                              }),
                             ),
                           ),
                         ),
@@ -578,7 +608,7 @@ class _EditMaintenancePageState
                             Image.network(
                               widget.maintenance.fotoUrl!,
                               fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => const Center(
+                              errorBuilder: (_, _, _) => const Center(
                                 child: Icon(
                                   Icons.broken_image_outlined,
                                   size: 40,

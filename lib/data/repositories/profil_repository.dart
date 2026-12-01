@@ -10,14 +10,21 @@ class ProfilRepository extends ChangeNotifier {
 
   static final ProfilRepository instance = ProfilRepository._();
 
-  Profil _profil = const Profil(
-    nama: 'Siti Aisyah',
-    email: 'aisyahsiti12@gmail.com',
-    telp: '0811-2233-4455',
-    kamar: 'A05',
+  static const Profil _emptyProfil = Profil(
+    nama: '-',
+    email: '-',
+    telp: '-',
+    kamar: '-',
   );
 
+  Profil _profil = _emptyProfil;
+
   Profil get profil => _profil;
+
+  void reset() {
+    _profil = _emptyProfil;
+    notifyListeners();
+  }
 
   void _setProfil(Profil profil) {
     _profil = profil;
@@ -48,7 +55,7 @@ class ProfilRepository extends ChangeNotifier {
         .from('penyewaan')
         .select('kamar!inner(nomor_kamar)')
         .eq('penghuni_id', user.id)
-        .eq('status', 'aktif')
+        .inFilter('status', ['aktif', 'menunggu_mulai'])
         .order('tanggal_mulai', ascending: false)
         .limit(1)
         .maybeSingle();

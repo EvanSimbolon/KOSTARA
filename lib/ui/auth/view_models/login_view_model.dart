@@ -7,7 +7,6 @@ import 'package:belajar_dart/data/services/auth_service.dart';
 import 'package:belajar_dart/data/services/notification_service.dart';
 import 'package:belajar_dart/data/services/supabase_service.dart';
 import 'package:belajar_dart/data/services/token_session_service.dart';
-import 'package:belajar_dart/data/services/undangan_service.dart';
 
 class LoginViewModel extends ChangeNotifier {
   LoginViewModel({AuthRepository repository = const AuthRepository()})
@@ -38,7 +37,11 @@ class LoginViewModel extends ChangeNotifier {
           isAdmin: true,
         );
       } else {
-        await _loginPenghuni(identifier: identifier, token: token);
+        await _repository.login(
+          identifier: identifier,
+          token: token,
+          isAdmin: false,
+        );
         await TokenSessionService().simpan(token);
       }
 
@@ -50,9 +53,6 @@ class LoginViewModel extends ChangeNotifier {
       return true;
     } on AuthFailure catch (error) {
       _errorMessage = error.message;
-      return false;
-    } on UndanganException catch (error) {
-      _errorMessage = error.pesan;
       return false;
     } catch (error) {
       _errorMessage = 'Tidak dapat terhubung ke server. Periksa koneksi Anda.';
@@ -70,33 +70,6 @@ class LoginViewModel extends ChangeNotifier {
       NotificationService().listenToNotifikasi(userId);
     } catch (error) {
       debugPrint('Notifikasi tidak diaktifkan: $error');
-    }
-  }
-
-  Future<void> _loginPenghuni({
-    required String identifier,
-    required String token,
-  }) async {
-    try {
-      await UndanganService().masukDenganToken(
-        identifier: identifier,
-        token: token,
-      );
-
-      final role = await _repository.currentRole();
-      if (role == 'penghuni') return;
-
-      await _repository.logout();
-      throw const AuthFailure('Akun ini belum terdaftar sebagai penghuni kos.');
-    } on UndanganException catch (error) {
-      final fungsiBelumAda = error.pesan.toLowerCase().contains('not found');
-      if (!fungsiBelumAda) rethrow;
-
-      await _repository.login(
-        identifier: identifier,
-        token: token,
-        isAdmin: false,
-      );
     }
   }
 }

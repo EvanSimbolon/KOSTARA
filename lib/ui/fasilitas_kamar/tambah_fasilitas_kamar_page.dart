@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../data/services/fasilitas_kamar_service.dart';
+import '../../data/services/kamar_service.dart';
 import '../../domain/models/jenis_fasilitas_model.dart';
 import '../../domain/models/supabase_fasilitas_kamar_model.dart';
 import '../../domain/models/supabase_kamar_model.dart';
@@ -18,12 +18,10 @@ class _TambahFasilitasKamarPageState
     extends State<TambahFasilitasKamarPage> {
   final FasilitasKamarService _service =
   FasilitasKamarService();
+  final KamarService _kamarService = KamarService();
 
   final TextEditingController _jumlahController =
   TextEditingController(text: '1');
-
-  final TextEditingController _kondisiController =
-  TextEditingController();
 
   List<SupabaseKamarModel> _daftarKamar = [];
   List<JenisFasilitasModel> _daftarJenisFasilitas = [];
@@ -49,7 +47,6 @@ class _TambahFasilitasKamarPageState
   @override
   void dispose() {
     _jumlahController.dispose();
-    _kondisiController.dispose();
     super.dispose();
   }
 
@@ -64,23 +61,12 @@ class _TambahFasilitasKamarPageState
     });
 
     try {
-      final supabase = Supabase.instance.client;
+      final kosIds = await _kamarService.getOwnerKosIds();
+      final kamar = kosIds.isEmpty
+          ? <SupabaseKamarModel>[]
+          : await _kamarService.getKamar();
 
-      final kamarData = await supabase
-          .from('kamar')
-          .select()
-          .order('nomor_kamar');
-
-      final kamar = (kamarData as List)
-          .map(
-            (item) => SupabaseKamarModel.fromMap(
-          Map<String, dynamic>.from(item),
-        ),
-      )
-          .toList();
-
-      final jenis =
-      await _service.getJenisFasilitas();
+      final jenis = await _service.ambilSemuaJenisFasilitas();
 
       if (!mounted) return;
 
@@ -90,11 +76,14 @@ class _TambahFasilitasKamarPageState
 
         if (_daftarKamar.isNotEmpty) {
           _kamarId = _daftarKamar.first.id;
+        } else {
+          _kamarId = null;
         }
 
         if (_daftarJenisFasilitas.isNotEmpty) {
-          _jenisFasilitasId =
-              _daftarJenisFasilitas.first.id;
+          _jenisFasilitasId = _daftarJenisFasilitas.first.id;
+        } else {
+          _jenisFasilitasId = null;
         }
 
         _isLoading = false;
@@ -105,9 +94,49 @@ class _TambahFasilitasKamarPageState
       setState(() {
         _isLoading = false;
         _errorMessage =
-        'Gagal mengambil data kamar dan fasilitas.\n\n$e';
+            'Gagal mengambil data kamar dan fasilitas.\n\n$e';
       });
     }
+  }
+
+  Future<void> _tambahJenisBaru() async {
+    final hasil = await showDialog<JenisFasilitasModel>(
+      context: context,
+      builder: (_) => _TambahJenisBaruDialog(service: _service),
+    );
+
+    if (!mounted || hasil == null) return;
+
+    try {
+      final updatedJenis = await _service.ambilSemuaJenisFasilitas();
+      if (!mounted) return;
+
+      final listFinal = updatedJenis.any((j) => j.id == hasil.id)
+          ? updatedJenis
+          : [...updatedJenis, hasil];
+
+      setState(() {
+        _daftarJenisFasilitas = listFinal;
+        _jenisFasilitasId = hasil.id;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        if (!_daftarJenisFasilitas.any((j) => j.id == hasil.id)) {
+          _daftarJenisFasilitas = [..._daftarJenisFasilitas, hasil];
+        }
+        _jenisFasilitasId = hasil.id;
+      });
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Jenis fasilitas "${hasil.namaFasilitas}" berhasil ditambahkan.',
+        ),
+        backgroundColor: const Color(0xFF2E7D32),
+      ),
+    );
   }
 
   // ==========================================================
@@ -422,9 +451,9 @@ class _TambahFasilitasKamarPageState
 
           const SizedBox(height: 8),
 
-          DropdownButtonFormField<
-              String>(
-            value: _kamarId,
+          DropdownButtonFormField<String>(
+            key: ValueKey('kamar_$_kamarId'),
+            initialValue: _kamarId,
             decoration:
             _inputDecoration(
               'Pilih kamar',
@@ -457,16 +486,43 @@ class _TambahFasilitasKamarPageState
           // JENIS FASILITAS
           // ==================================================
 
-          _buildLabel(
-            'Jenis Fasilitas',
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              _buildLabel(
+                'Jenis Fasilitas',
+              ),
+              TextButton.icon(
+                onPressed: _isSaving ? null : _tambahJenisBaru,
+                icon: const Icon(
+                  Icons.add_circle_outline,
+                  size: 18,
+                ),
+                label: const Text(
+                  'Tambah Jenis Baru',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                style: TextButton.styleFrom(
+                  foregroundColor: const Color(0xFF753924),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+              ),
+            ],
           ),
 
           const SizedBox(height: 8),
 
-          DropdownButtonFormField<
-              int>(
-            value:
-            _jenisFasilitasId,
+          DropdownButtonFormField<int>(
+            key: ValueKey('jenis_$_jenisFasilitasId'),
+            initialValue: _jenisFasilitasId,
             decoration:
             _inputDecoration(
               'Pilih fasilitas',
@@ -528,9 +584,8 @@ class _TambahFasilitasKamarPageState
 
           const SizedBox(height: 8),
 
-          DropdownButtonFormField<
-              String>(
-            value: _kondisi,
+          DropdownButtonFormField<String>(
+            initialValue: _kondisi,
             decoration:
             _inputDecoration(
               'Pilih kondisi',
@@ -735,6 +790,140 @@ class _TambahFasilitasKamarPageState
           width: 1.5,
         ),
       ),
+    );
+  }
+}
+
+class _TambahJenisBaruDialog extends StatefulWidget {
+  final FasilitasKamarService service;
+
+  const _TambahJenisBaruDialog({required this.service});
+
+  @override
+  State<_TambahJenisBaruDialog> createState() =>
+      _TambahJenisBaruDialogState();
+}
+
+class _TambahJenisBaruDialogState extends State<_TambahJenisBaruDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _namaController = TextEditingController();
+  final _deskripsiController = TextEditingController();
+  bool _isSaving = false;
+  String? _errorText;
+
+  @override
+  void dispose() {
+    _namaController.dispose();
+    _deskripsiController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _simpan() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    setState(() {
+      _isSaving = true;
+      _errorText = null;
+    });
+
+    try {
+      final hasil = await widget.service.tambahJenisFasilitas(
+        namaFasilitas: _namaController.text,
+        deskripsi: _deskripsiController.text,
+      );
+
+      if (!mounted) return;
+      Navigator.of(context).pop(hasil);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isSaving = false;
+        _errorText = 'Gagal menyimpan jenis fasilitas: $e';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text(
+        'Tambah Jenis Fasilitas',
+        style: TextStyle(
+          color: Color(0xFF753924),
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+      content: Form(
+        key: _formKey,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextFormField(
+                controller: _namaController,
+                enabled: !_isSaving,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(
+                  labelText: 'Nama Fasilitas',
+                  hintText: 'Contoh: AC, WiFi, Lemari',
+                  border: OutlineInputBorder(),
+                ),
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return 'Nama fasilitas wajib diisi.';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _deskripsiController,
+                enabled: !_isSaving,
+                maxLines: 2,
+                decoration: const InputDecoration(
+                  labelText: 'Deskripsi (Opsional)',
+                  hintText: 'Keterangan singkat fasilitas',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              if (_errorText != null) ...[
+                const SizedBox(height: 10),
+                Text(
+                  _errorText!,
+                  style: const TextStyle(
+                    color: Color(0xFFB3261E),
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _isSaving ? null : () => Navigator.of(context).pop(),
+          child: const Text('Batal'),
+        ),
+        ElevatedButton(
+          onPressed: _isSaving ? null : _simpan,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: const Color(0xFF753924),
+            foregroundColor: Colors.white,
+          ),
+          child: _isSaving
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                )
+              : const Text('Simpan'),
+        ),
+      ],
     );
   }
 }

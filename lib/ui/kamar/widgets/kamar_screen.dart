@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:belajar_dart/routing/app_routes.dart';
 
 import 'package:belajar_dart/data/services/kamar_service.dart';
 import 'package:belajar_dart/domain/models/supabase_kamar_model.dart';
@@ -52,6 +53,7 @@ class _DataKamarPageState extends State<DataKamarPage> {
       ),
     );
 
+    if (!mounted) return;
     if (berhasil == true) {
       await _viewModel.loadKamar();
     }
@@ -72,6 +74,7 @@ class _DataKamarPageState extends State<DataKamarPage> {
       ),
     );
 
+    if (!mounted) return;
     if (berhasil == true) {
       await _viewModel.loadKamar();
     }
@@ -221,6 +224,7 @@ class _DataKamarPageState extends State<DataKamarPage> {
                   Positioned(
                     top: 45,
                     left: 16,
+                    right: 16,
                     child: Row(
                       children: [
                         GestureDetector(
@@ -233,12 +237,50 @@ class _DataKamarPageState extends State<DataKamarPage> {
                           ),
                         ),
                         const SizedBox(width: 12),
-                        const Text(
-                          'Data Kamar',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
+                        const Expanded(
+                          child: Text(
+                            'Data Kamar',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                        InkWell(
+                          onTap: () => Navigator.of(context)
+                              .pushNamed(AppRoutes.dataFasilitasKamar),
+                          borderRadius: BorderRadius.circular(10),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.2),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.chair_outlined,
+                                  color: Colors.white,
+                                  size: 16,
+                                ),
+                                SizedBox(width: 4),
+                                Text(
+                                  'Fasilitas',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ],
@@ -424,9 +466,9 @@ class _DataKamarPageState extends State<DataKamarPage> {
                       kamarDitampilkan[index];
 
                       return Container(
-                        height: 66,
+                        constraints: const BoxConstraints(minHeight: 68),
                         padding:
-                        const EdgeInsets.all(5),
+                        const EdgeInsets.all(6),
                         decoration: BoxDecoration(
                           color:
                           const Color(0xFFFFFDF8),
@@ -494,9 +536,11 @@ class _DataKamarPageState extends State<DataKamarPage> {
 
                                           Text(
                                             item.nomorKamar,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
                                             style:
                                             const TextStyle(
-                                              fontSize: 9,
+                                              fontSize: 12,
                                               fontWeight:
                                               FontWeight
                                                   .bold,
@@ -513,9 +557,11 @@ class _DataKamarPageState extends State<DataKamarPage> {
 
                                           Text(
                                             'Tipe : ${item.tipeKamar ?? '-'} - ${formatHarga(item.hargaSewaBulanan)}',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
                                             style:
                                             const TextStyle(
-                                              fontSize: 6.5,
+                                              fontSize: 10,
                                               fontWeight:
                                               FontWeight
                                                   .w600,

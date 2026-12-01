@@ -47,19 +47,15 @@ class _TambahMaintenancePageState
 
   Future<void> _loadKamar() async {
     try {
-      final kamar =
-      await _service.getKamar();
+      // Hanya memuat kamar dari kos milik admin/pemilik yang sedang login.
+      final kamar = await _service.getKamar();
 
       if (!mounted) return;
 
       setState(() {
         _daftarKamar = kamar;
         _isLoading = false;
-
-        if (kamar.isNotEmpty) {
-          _selectedKamarId =
-              kamar.first.id;
-        }
+        _selectedKamarId = kamar.isNotEmpty ? kamar.first.id : null;
       });
     } catch (e) {
       if (!mounted) return;
@@ -75,19 +71,17 @@ class _TambahMaintenancePageState
   }
 
   Future<void> _pilihTanggal() async {
-    final tanggal =
-    await showDatePicker(
+    final tanggal = await showDatePicker(
       context: context,
-      initialDate:
-      _tanggalPerawatan,
+      initialDate: _tanggalPerawatan,
       firstDate: DateTime(2020),
       lastDate: DateTime(2100),
     );
 
+    if (!mounted) return;
     if (tanggal != null) {
       setState(() {
-        _tanggalPerawatan =
-            tanggal;
+        _tanggalPerawatan = tanggal;
       });
     }
   }
@@ -235,33 +229,29 @@ class _TambahMaintenancePageState
               .stretch,
           children: [
             DropdownButtonFormField<String>(
-              value:
-              _selectedKamarId,
-              decoration:
-              const InputDecoration(
+              initialValue: _selectedKamarId,
+              decoration: InputDecoration(
                 labelText: 'Kamar',
-                border:
-                OutlineInputBorder(),
+                hintText: _daftarKamar.isEmpty
+                    ? 'Belum ada kamar pada kos Anda'
+                    : null,
+                border: const OutlineInputBorder(),
               ),
-              items:
-              _daftarKamar.map(
-                    (kamar) {
-                  return DropdownMenuItem<
-                      String>(
-                    value: kamar.id,
-                    child: Text(
-                      '${kamar.nomorKamar} - ${kamar.tipeKamar ?? '-'}',
-                    ),
-                  );
-                },
-              ).toList(),
-              onChanged:
-                  (value) {
-                setState(() {
-                  _selectedKamarId =
-                      value;
-                });
-              },
+              items: _daftarKamar.map((kamar) {
+                return DropdownMenuItem<String>(
+                  value: kamar.id,
+                  child: Text(
+                    '${kamar.nomorKamar} - ${kamar.tipeKamar ?? '-'}',
+                  ),
+                );
+              }).toList(),
+              onChanged: _daftarKamar.isEmpty
+                  ? null
+                  : (value) {
+                      setState(() {
+                        _selectedKamarId = value;
+                      });
+                    },
             ),
 
             const SizedBox(
@@ -330,8 +320,7 @@ class _TambahMaintenancePageState
             ),
 
             DropdownButtonFormField<String>(
-              value:
-              _selectedStatus,
+              initialValue: _selectedStatus,
               decoration:
               const InputDecoration(
                 labelText:
@@ -399,7 +388,7 @@ class _TambahMaintenancePageState
                 labelText:
                 'Catatan',
                 hintText:
-                'Catatan maintenance',
+                'Contoh: Pukul 10:00 WIB - Teknisi AC datang ke kamar',
                 border:
                 OutlineInputBorder(),
               ),

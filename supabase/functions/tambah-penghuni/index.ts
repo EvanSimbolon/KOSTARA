@@ -133,19 +133,60 @@ Deno.serve(async (req) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
+  // ---- 0. Autentikasi & Otorisasi Pemilik Kos -------------------------
+  const authHeader = req.headers.get('Authorization') ?? '';
+  const jwt = authHeader.replace(/^Bearer\s+/i, '').trim();
+  if (!jwt) {
+    return json({ error: 'Akses ditolak: sesi login pemilik tidak ditemukan.' }, 401);
+  }
+  const { data: authData, error: errAuth } = await admin.auth.getUser(jwt);
+  if (errAuth || !authData?.user) {
+    return json({ error: 'Sesi login tidak valid atau kedaluwarsa.' }, 401);
+  }
+  const callerId = authData.user.id;
+
   try {
-    // ---- 1. Tentukan kos & kamar --------------------------------------
+    // ---- 1. Tentukan kos & verifikasi kepemilikan ---------------------
     let idKos = kosId;
     if (!idKos) {
       const { data: kosPertama, error: errKos } = await admin
         .from('kos')
         .select('id')
+        .eq('pemilik_id', callerId)
         .order('dibuat_pada', { ascending: true })
         .limit(1)
         .maybeSingle();
       if (errKos) throw new Error(`Gagal membaca data kos: ${errKos.message}`);
-      if (!kosPertama) throw new Error('Belum ada data kos di database');
+      if (!kosPertama) {
+        return json({ error: 'Anda belum memiliki kos terdaftar.' }, 403);
+      }
       idKos = kosPertama.id as string;
+    }
+
+    const { data: dataKos, error: errPemilikKos } = await admin
+      .from('kos')
+      .select('id, pemilik_id')
+      .eq('id', idKos)
+      .maybeSingle();
+    if (errPemilikKos || !dataKos) {
+      return json({ error: 'Data kos tidak ditemukan.' }, 404);
+    }
+
+    let isOwner = dataKos.pemilik_id === callerId;
+    if (!isOwner) {
+      const { data: anggotaOwner } = await admin
+        .from('anggota_kos')
+        .select('id')
+        .eq('kos_id', idKos)
+        .eq('pengguna_id', callerId)
+        .eq('peran', 'pemilik')
+        .eq('status', 'aktif')
+        .limit(1)
+        .maybeSingle();
+      isOwner = Boolean(anggotaOwner?.id);
+    }
+    if (!isOwner) {
+      return json({ error: 'Anda tidak memiliki izin pemilik untuk kos ini.' }, 403);
     }
 
     const { data: kamar, error: errKamar } = await admin
@@ -164,11 +205,30 @@ Deno.serve(async (req) => {
       .select('id')
       .eq('kamar_id', kamarId)
       .in('status', ['menunggu_mulai', 'aktif'])
-      .gte('tanggal_selesai', new Date().toISOString().slice(0, 10))
       .limit(1);
     if (errSewa) throw new Error(`Gagal cek kamar: ${errSewa.message}`);
     if (sewaAktif && sewaAktif.length > 0) {
       return json({ error: `Kamar ${kamar.nomor_kamar} sudah terisi` }, 409);
+    }
+
+    // Cegah double-invite: cek undangan menunggu yang masih berlaku untuk kamar ini
+    const { data: undanganAktifLain, error: errCekUndangan } = await admin
+      .from('undangan_penghuni')
+      .select('id, email_tujuan')
+      .eq('kamar_id', kamarId)
+      .eq('status', 'menunggu')
+      .gt('berlaku_sampai', new Date().toISOString())
+      .limit(5);
+    if (errCekUndangan) {
+      throw new Error(`Gagal cek undangan kamar: ${errCekUndangan.message}`);
+    }
+    const adaUndanganOrangLain = (undanganAktifLain ?? []).some(
+      (u) => String(u.email_tujuan ?? '').toLowerCase() !== email,
+    );
+    if (adaUndanganOrangLain) {
+      return json({
+        error: `Kamar ${kamar.nomor_kamar} sudah memiliki undangan aktif yang belum diterima.`,
+      }, 409);
     }
 
     // ---- 2. Siapkan akun login penghuni -------------------------------
@@ -199,6 +259,26 @@ Deno.serve(async (req) => {
       }
       penggunaId = dibuat.user.id;
     } else {
+      // Cegah pengambilalihan akun pemilik kos lewat endpoint undangan penghuni
+      const { data: milikKos } = await admin
+        .from('kos')
+        .select('id')
+        .eq('pemilik_id', penggunaId)
+        .limit(1)
+        .maybeSingle();
+      const { data: peranOwner } = await admin
+        .from('anggota_kos')
+        .select('id')
+        .eq('pengguna_id', penggunaId)
+        .eq('peran', 'pemilik')
+        .limit(1)
+        .maybeSingle();
+      if (milikKos?.id || peranOwner?.id) {
+        return json({
+          error: 'Email ini terdaftar sebagai akun pemilik kos dan tidak dapat dijadikan penghuni.',
+        }, 400);
+      }
+
       // Penghuni lama ditambahkan lagi: token baru sekaligus jadi password baru.
       const { error: errUpdate } = await admin.auth.admin.updateUserById(
         penggunaId,

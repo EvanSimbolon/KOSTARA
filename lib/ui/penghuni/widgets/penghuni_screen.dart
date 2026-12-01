@@ -67,25 +67,58 @@ class _TenantDataScreenState extends State<TenantDataScreen> {
                 ? const Center(
                     child: CircularProgressIndicator(color: Color(0xFF854836)),
                   )
-                : filteredTenants.isEmpty
+                : _viewModel.errorMessage != null
                 ? Center(
-                    child: Text(
-                      'Tidak ada data penghuni aktif',
-                      style: GoogleFonts.inter(color: Colors.black54),
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            _viewModel.errorMessage!,
+                            textAlign: TextAlign.center,
+                            style: GoogleFonts.inter(
+                              color: const Color(0xFFB3261E),
+                              fontSize: 13,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          ElevatedButton.icon(
+                            onPressed: _viewModel.load,
+                            icon: const Icon(Icons.refresh, size: 18),
+                            label: const Text('Coba Lagi'),
+                          ),
+                        ],
+                      ),
                     ),
                   )
                 : RefreshIndicator(
                     onRefresh: _viewModel.load,
-                    child: ListView.builder(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 4,
-                      ),
-                      itemCount: filteredTenants.length,
-                      itemBuilder: (context, index) {
-                        return _buildTenantCard(filteredTenants[index]);
-                      },
-                    ),
+                    child: filteredTenants.isEmpty
+                        ? ListView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            children: [
+                              const SizedBox(height: 120),
+                              Center(
+                                child: Text(
+                                  'Tidak ada data penghuni aktif',
+                                  style: GoogleFonts.inter(
+                                    color: Colors.black54,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          )
+                        : ListView.builder(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 4,
+                            ),
+                            itemCount: filteredTenants.length,
+                            itemBuilder: (context, index) {
+                              return _buildTenantCard(filteredTenants[index]);
+                            },
+                          ),
                   ),
           ),
         ],

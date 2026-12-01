@@ -60,11 +60,12 @@ class _LandingScreenState extends State<LandingScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 40.0),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 40.0, vertical: 24.0),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
               const SizedBox(height: 60),
               Image.asset(
                 'assets/logo_kostara.png',
@@ -132,6 +133,7 @@ class _LandingScreenState extends State<LandingScreen> {
               const SizedBox(height: 40),
             ],
           ),
+        ),
         ),
       ),
     );

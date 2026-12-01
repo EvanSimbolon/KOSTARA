@@ -1,5 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:belajar_dart/data/repositories/profil_repository.dart';
+import 'package:belajar_dart/data/services/notification_service.dart';
 import 'package:belajar_dart/data/services/supabase_service.dart';
 import 'package:belajar_dart/data/services/token_session_service.dart';
 
@@ -251,6 +253,8 @@ class AuthService {
   }
 
   Future<void> logout() async {
+    NotificationService().stopListening();
+    ProfilRepository.instance.reset();
     await SupabaseService.auth.signOut();
     await TokenSessionService().hapus();
   }

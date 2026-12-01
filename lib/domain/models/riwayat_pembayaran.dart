@@ -15,7 +15,7 @@ class RiwayatPembayaran {
   final String tanggal;
   final String status;
 
-  bool get berhasil => status == 'Terverifikasi';
+  bool get berhasil => status == 'Berhasil' || status == 'Terverifikasi';
 
   factory RiwayatPembayaran.fromMap(Map<String, dynamic> m) {
     final tagihan = m['tagihan'] as Map<String, dynamic>?;

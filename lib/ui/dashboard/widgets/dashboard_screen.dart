@@ -6,6 +6,41 @@ import 'package:belajar_dart/routing/app_routes.dart';
 import 'package:belajar_dart/ui/core/ui/floating_bottom_nav.dart';
 import 'package:belajar_dart/utils/formatters.dart';
 
+class _TenantNotifItem {
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final Color iconBg;
+  final Color iconColor;
+  final String route;
+  final bool isUnread;
+  final String? notifId;
+
+  const _TenantNotifItem({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.iconBg,
+    required this.iconColor,
+    required this.route,
+    this.isUnread = false,
+    this.notifId,
+  });
+
+  _TenantNotifItem copyWith({bool? isUnread}) {
+    return _TenantNotifItem(
+      title: title,
+      subtitle: subtitle,
+      icon: icon,
+      iconBg: iconBg,
+      iconColor: iconColor,
+      route: route,
+      isUnread: isUnread ?? this.isUnread,
+      notifId: notifId,
+    );
+  }
+}
+
 class DashboardPage extends StatefulWidget {
   const DashboardPage({super.key});
 
@@ -41,10 +76,50 @@ class _DashboardPageState extends State<DashboardPage> {
   String _aktivitasDate = '-';
   String? _aktivitasStatus;
 
+  List<_TenantNotifItem> _daftarNotifikasi = const [];
+  List<String> _unreadDbNotifIds = const [];
+  int _jumlahNotifBadge = 0;
+
   @override
   void initState() {
     super.initState();
     _muatDataDashboard();
+  }
+
+  DateTime? _resolveDueDate(DateTime? periodeMulai, DateTime? jatuhTempo) {
+    if (periodeMulai != null) {
+      final mulaiDate = DateTime(
+        periodeMulai.year,
+        periodeMulai.month,
+        periodeMulai.day,
+      );
+      final satuBulan = DateTime(
+        mulaiDate.year,
+        mulaiDate.month + 1,
+        mulaiDate.day,
+      );
+      if (jatuhTempo == null) return satuBulan;
+      final jtDate = DateTime(
+        jatuhTempo.year,
+        jatuhTempo.month,
+        jatuhTempo.day,
+      );
+      if (jtDate.difference(mulaiDate).inDays < 28) {
+        return satuBulan;
+      }
+      return jtDate;
+    }
+    return jatuhTempo;
+  }
+
+  String _formatStatusKeluhan(String? status) {
+    return switch (status) {
+      'diproses' => 'Sedang Diproses',
+      'selesai' => 'Selesai',
+      'ditolak' => 'Ditolak',
+      'dilaporkan' => 'Dilaporkan',
+      _ => status ?? 'Dilaporkan',
+    };
   }
 
   Future<void> _muatDataDashboard() async {
@@ -106,6 +181,91 @@ class _DashboardPageState extends State<DashboardPage> {
       String jadwalBayarTitle = 'Belum ada jatuh tempo';
       String? kosId;
 
+      final List<_TenantNotifItem> notifikasiList = [];
+      final List<String> unreadDbIds = [];
+
+      // 2b. Notifikasi tersimpan dari tabel `notifikasi` milik penghuni
+      try {
+        final notifRows = await client
+            .from('notifikasi')
+            .select(
+              'id, judul, pesan, status, tagihan_id, jadwal_pemeliharaan_id, dibuat_pada',
+            )
+            .eq('penerima_id', user.id)
+            .neq('status', 'gagal')
+            .order('dibuat_pada', ascending: false)
+            .limit(10);
+
+        for (final row in notifRows) {
+          final id = row['id']?.toString();
+          final judul = row['judul']?.toString().trim() ?? 'Notifikasi KOSTARA';
+          final pesan = row['pesan']?.toString().trim() ?? '';
+          final status = row['status']?.toString();
+          final isUnread = status != 'dibaca';
+          if (isUnread && id != null && id.isNotEmpty) {
+            unreadDbIds.add(id);
+          }
+
+          final lowerCombined = '${judul.toLowerCase()} ${pesan.toLowerCase()}';
+          final bool isMaint = row['jadwal_pemeliharaan_id'] != null ||
+              lowerCombined.contains('maintenance') ||
+              lowerCombined.contains('pemeliharaan');
+          final bool isKeluhan = lowerCombined.contains('keluhan') ||
+              lowerCombined.contains('kerusakan');
+          final bool isRiwayat = lowerCombined.contains('terverifikasi') ||
+              lowerCombined.contains('lunas') ||
+              lowerCombined.contains('berhasil');
+
+          final String targetRoute;
+          final IconData icon;
+          final Color iconBg;
+          final Color iconColor;
+
+          if (isMaint) {
+            targetRoute = AppRoutes.kalender;
+            icon = Icons.handyman_rounded;
+            iconBg = const Color(0xFFDCE9D4);
+            iconColor = const Color(0xFF2E6B3E);
+          } else if (isKeluhan) {
+            targetRoute = AppRoutes.tenantKeluhan;
+            icon = Icons.report_problem_rounded;
+            iconBg = const Color(0xFFFFF0C2);
+            iconColor = const Color(0xFFB54F00);
+          } else if (isRiwayat) {
+            targetRoute = AppRoutes.tenantRiwayat;
+            icon = Icons.check_circle_rounded;
+            iconBg = const Color(0xFFDCE9D4);
+            iconColor = const Color(0xFF2E6B3E);
+          } else {
+            targetRoute = AppRoutes.tenantBuktiPembayaran;
+            icon = Icons.notifications_active_rounded;
+            iconBg = const Color(0xFFFFF0C2);
+            iconColor = const Color(0xFF854836);
+          }
+
+          final tgl = Formatters.parseDate(row['dibuat_pada']);
+          final subtitle = [
+            if (pesan.isNotEmpty) pesan,
+            if (tgl != null) Formatters.tanggalPanjang(tgl),
+          ].join(' • ');
+
+          notifikasiList.add(
+            _TenantNotifItem(
+              title: judul,
+              subtitle: subtitle.isNotEmpty ? subtitle : 'Info dari pemilik kos',
+              icon: icon,
+              iconBg: iconBg,
+              iconColor: iconColor,
+              route: targetRoute,
+              isUnread: isUnread,
+              notifId: id,
+            ),
+          );
+        }
+      } catch (e) {
+        debugPrint('Dashboard notifikasi fetch: $e');
+      }
+
       if (penyewaan != null) {
         final penyewaanId = penyewaan['id']?.toString();
         statusSewa = penyewaan['status'] == 'menunggu_mulai'
@@ -123,91 +283,301 @@ class _DashboardPageState extends State<DashboardPage> {
             .map((n) => n.toString())
             .toList();
 
-        // 3. Tagihan belum dibayar milik penyewaan ini
+        // 3. Tagihan aktif & status pembayaran milik penyewaan ini
         if (penyewaanId != null) {
           final tagihan = await client
               .from('tagihan')
-              .select('id, tanggal_jatuh_tempo, jumlah_tagihan, status')
+              .select(
+                'id, periode_mulai, tanggal_jatuh_tempo, jumlah_tagihan, status',
+              )
               .eq('penyewaan_id', penyewaanId)
-              .inFilter('status', ['belum_bayar', 'terlambat'])
+              .inFilter('status', ['belum_bayar', 'terlambat', 'dibayar_sebagian'])
               .order('tanggal_jatuh_tempo', ascending: true)
               .limit(1)
               .maybeSingle();
 
           if (tagihan != null) {
+            final tagihanId = tagihan['id']?.toString();
             final jumlah = Formatters.toNumber(tagihan['jumlah_tagihan']);
-            final jt = Formatters.parseDate(tagihan['tanggal_jatuh_tempo']);
+            final periodeMulai = Formatters.parseDate(tagihan['periode_mulai']);
+            final jt = _resolveDueDate(
+              periodeMulai,
+              Formatters.parseDate(tagihan['tanggal_jatuh_tempo']),
+            );
+            final statusTagihan = tagihan['status']?.toString();
             nominalTagihan = Formatters.rupiah(jumlah);
             jatuhTempoText = jt == null
                 ? 'Jatuh Tempo: -'
                 : 'Jatuh Tempo: ${Formatters.tanggalPanjang(jt)}';
             jadwalBayarDate = jt == null ? '-' : Formatters.tanggalPanjang(jt);
             jadwalBayarTitle = 'Jatuh Tempo Pembayaran';
+
+            // Cek status pembayaran terbaru untuk tagihan aktif
+            Map<String, dynamic>? latestPay;
+            if (tagihanId != null && tagihanId.isNotEmpty) {
+              try {
+                latestPay = await client
+                    .from('pembayaran')
+                    .select('status, catatan, dibayar_pada')
+                    .eq('tagihan_id', tagihanId)
+                    .order('dibayar_pada', ascending: false)
+                    .limit(1)
+                    .maybeSingle();
+              } catch (e) {
+                debugPrint('Dashboard pembayaran fetch: $e');
+              }
+            }
+
+            final payStatus = latestPay?['status']?.toString();
+            final payCatatan = latestPay?['catatan']?.toString().trim();
+
+            if (payStatus == 'menunggu_verifikasi') {
+              notifikasiList.add(
+                _TenantNotifItem(
+                  title: 'Pembayaran Menunggu Verifikasi',
+                  subtitle:
+                      '$nominalTagihan • Bukti pembayaran sedang diperiksa pemilik kos',
+                  icon: Icons.hourglass_top_rounded,
+                  iconBg: const Color(0xFFFFF0C2),
+                  iconColor: const Color(0xFFB55D00),
+                  route: AppRoutes.tenantBuktiPembayaran,
+                  isUnread: true,
+                ),
+              );
+            } else if (payStatus == 'ditolak') {
+              notifikasiList.add(
+                _TenantNotifItem(
+                  title: 'Pembayaran Ditolak',
+                  subtitle: payCatatan != null && payCatatan.isNotEmpty
+                      ? 'Alasan: $payCatatan • Ketuk untuk kirim ulang bukti'
+                      : 'Bukti pembayaran ditolak pemilik kos • Ketuk untuk kirim ulang',
+                  icon: Icons.error_outline_rounded,
+                  iconBg: const Color(0xFFFFE3E1),
+                  iconColor: const Color(0xFFC64A4A),
+                  route: AppRoutes.tenantBuktiPembayaran,
+                  isUnread: true,
+                ),
+              );
+            } else if (payStatus == 'terverifikasi') {
+              notifikasiList.add(
+                _TenantNotifItem(
+                  title: 'Pembayaran Terverifikasi',
+                  subtitle: '$nominalTagihan • Tagihan periode ini telah lunas',
+                  icon: Icons.check_circle_rounded,
+                  iconBg: const Color(0xFFDCE9D4),
+                  iconColor: const Color(0xFF2E6B3E),
+                  route: AppRoutes.tenantRiwayat,
+                ),
+              );
+            } else {
+              notifikasiList.add(
+                _TenantNotifItem(
+                  title: statusTagihan == 'terlambat'
+                      ? 'Tagihan Terlambat'
+                      : 'Tagihan Belum Dibayar',
+                  subtitle: '$nominalTagihan • $jatuhTempoText',
+                  icon: Icons.receipt_long_rounded,
+                  iconBg: const Color(0xFFFFE3E1),
+                  iconColor: const Color(0xFFC64A4A),
+                  route: AppRoutes.tenantBuktiPembayaran,
+                  isUnread: true,
+                ),
+              );
+            }
           } else {
             final hargaSewa = Formatters.toNumber(
               penyewaan['harga_sewa_disepakati'],
             );
             final mulai = Formatters.parseDate(penyewaan['tanggal_mulai']);
             nominalTagihan = Formatters.rupiah(hargaSewa);
-            jatuhTempoText = mulai == null
-                ? 'Status: Lunas / Belum ada tagihan'
-                : 'Mulai Sewa: ${Formatters.tanggalPanjang(mulai)}';
-            jadwalBayarDate =
-                mulai == null ? '-' : Formatters.tanggalPanjang(mulai);
-            jadwalBayarTitle = 'Awal Sewa Kamar $nomorKamar';
+
+            // Cek apakah ada tagihan lunas terbaru
+            Map<String, dynamic>? tagihanLunas;
+            try {
+              tagihanLunas = await client
+                  .from('tagihan')
+                  .select('id, periode_mulai, jumlah_tagihan, status')
+                  .eq('penyewaan_id', penyewaanId)
+                  .eq('status', 'lunas')
+                  .order('periode_mulai', ascending: false)
+                  .limit(1)
+                  .maybeSingle();
+            } catch (_) {}
+
+            if (tagihanLunas != null) {
+              final pm = Formatters.parseDate(tagihanLunas['periode_mulai']);
+              final periodeLabel = pm != null ? Formatters.bulanTahun(pm) : '';
+              jatuhTempoText = 'Status: Tagihan periode ini sudah lunas';
+              jadwalBayarDate = pm == null ? '-' : Formatters.bulanTahun(pm);
+              jadwalBayarTitle = 'Tagihan Lunas';
+              notifikasiList.add(
+                _TenantNotifItem(
+                  title: 'Pembayaran Terverifikasi',
+                  subtitle: periodeLabel.isNotEmpty
+                      ? 'Tagihan $periodeLabel sudah lunas'
+                      : 'Tagihan periode ini sudah lunas',
+                  icon: Icons.check_circle_rounded,
+                  iconBg: const Color(0xFFDCE9D4),
+                  iconColor: const Color(0xFF2E6B3E),
+                  route: AppRoutes.tenantRiwayat,
+                ),
+              );
+            } else if (mulai != null) {
+              final due1Month = DateTime(
+                mulai.year,
+                mulai.month + 1,
+                mulai.day,
+              );
+              jatuhTempoText =
+                  'Jatuh Tempo: ${Formatters.tanggalPanjang(due1Month)}';
+              jadwalBayarDate = Formatters.tanggalPanjang(due1Month);
+              jadwalBayarTitle = 'Jatuh Tempo Sewa Kamar $nomorKamar';
+            } else {
+              jatuhTempoText = 'Status: Lunas / Belum ada tagihan';
+              jadwalBayarDate = '-';
+              jadwalBayarTitle = 'Belum ada jatuh tempo';
+            }
           }
         }
       }
 
-      // 4. Maintenance terdekat untuk kos_id terkait
+      // 4. Maintenance terdekat khusus untuk kos_id milik penghuni (strict isolation)
       String jadwalMaintDate = '-';
       String jadwalMaintTitle = 'Belum ada jadwal maintenance';
-      try {
-        var maintQuery = client
-            .from('maintenance')
-            .select(
-              'tanggal_perawatan, jenis_perawatan, kamar!inner(nomor_kamar, kos_id)',
-            );
-        if (kosId != null) {
-          maintQuery = maintQuery.eq('kamar.kos_id', kosId);
-        }
-        final maint = await maintQuery
-            .order('tanggal_perawatan', ascending: false)
-            .limit(1)
-            .maybeSingle();
+      if (kosId != null && kosId.isNotEmpty) {
+        try {
+          final todayIso = DateTime.now().toIso8601String().split('T').first;
+          final upcomingMaints = await client
+              .from('maintenance')
+              .select(
+                'tanggal_perawatan, jenis_perawatan, catatan, teknisi, status, '
+                'kamar!inner(nomor_kamar, kos_id)',
+              )
+              .eq('kamar.kos_id', kosId)
+              .gte('tanggal_perawatan', todayIso)
+              .order('tanggal_perawatan', ascending: true)
+              .limit(3);
 
-        if (maint != null) {
-          final tgl = Formatters.parseDate(maint['tanggal_perawatan']);
-          final km = (maint['kamar'] as Map?)?['nomor_kamar']?.toString();
-          final jenis = maint['jenis_perawatan']?.toString() ?? 'Maintenance';
-          jadwalMaintDate = tgl == null ? '-' : Formatters.tanggalPanjang(tgl);
-          jadwalMaintTitle = km != null ? '$jenis • Kamar $km' : jenis;
+          Map<String, dynamic>? primaryMaint;
+          if (upcomingMaints.isNotEmpty) {
+            primaryMaint = Map<String, dynamic>.from(upcomingMaints.first);
+            for (final m in upcomingMaints) {
+              final tgl = Formatters.parseDate(m['tanggal_perawatan']);
+              final km = (m['kamar'] as Map?)?['nomor_kamar']?.toString();
+              final jenis = m['jenis_perawatan']?.toString() ?? 'Maintenance';
+              final catatan = m['catatan']?.toString().trim();
+              final teknisi = m['teknisi']?.toString().trim();
+              final tglText = tgl == null ? '-' : Formatters.tanggalPanjang(tgl);
+
+              final detailParts = <String>[
+                tglText,
+                if (catatan != null && catatan.isNotEmpty) catatan,
+                if (teknisi != null && teknisi.isNotEmpty) 'Teknisi: $teknisi',
+              ];
+
+              notifikasiList.add(
+                _TenantNotifItem(
+                  title: km != null
+                      ? 'Maintenance: $jenis (Kamar $km)'
+                      : 'Maintenance: $jenis',
+                  subtitle: detailParts.join(' • '),
+                  icon: Icons.handyman_rounded,
+                  iconBg: const Color(0xFFDCE9D4),
+                  iconColor: const Color(0xFF2E6B3E),
+                  route: AppRoutes.kalender,
+                  isUnread: true,
+                ),
+              );
+            }
+          } else {
+            // Fallback ke jadwal terakhir khusus kosId yang sama jika belum ada jadwal mendatang
+            final fallbackMaint = await client
+                .from('maintenance')
+                .select(
+                  'tanggal_perawatan, jenis_perawatan, catatan, '
+                  'kamar!inner(nomor_kamar, kos_id)',
+                )
+                .eq('kamar.kos_id', kosId)
+                .order('tanggal_perawatan', ascending: false)
+                .limit(1)
+                .maybeSingle();
+            if (fallbackMaint != null) {
+              primaryMaint = Map<String, dynamic>.from(fallbackMaint);
+            }
+          }
+
+          if (primaryMaint != null) {
+            final tgl = Formatters.parseDate(primaryMaint['tanggal_perawatan']);
+            final km = (primaryMaint['kamar'] as Map?)?['nomor_kamar']?.toString();
+            final jenis =
+                primaryMaint['jenis_perawatan']?.toString() ?? 'Maintenance';
+            jadwalMaintDate = tgl == null ? '-' : Formatters.tanggalPanjang(tgl);
+            jadwalMaintTitle = km != null ? '$jenis • Kamar $km' : jenis;
+          }
+        } catch (e) {
+          debugPrint('Dashboard maintenance fetch: $e');
         }
-      } catch (e) {
-        debugPrint('Dashboard maintenance fetch: $e');
       }
 
-      // 5. Aktivitas terbaru (keluhan terbaru penghuni)
+      // 5. Aktivitas terbaru & notifikasi update status keluhan penghuni
       String aktivitasTitle = 'Belum ada laporan keluhan';
       String aktivitasDate = '-';
       String? aktivitasStatus;
       try {
-        final keluhan = await client
+        final keluhanRows = await client
             .from('laporan_kerusakan')
             .select('judul, dilaporkan_pada, status')
             .eq('pelapor_id', user.id)
             .order('dilaporkan_pada', ascending: false)
-            .limit(1)
-            .maybeSingle();
-        if (keluhan != null) {
-          final tgl = Formatters.parseDate(keluhan['dilaporkan_pada']);
-          aktivitasTitle = keluhan['judul']?.toString() ?? 'Laporan Keluhan';
+            .limit(3);
+
+        if (keluhanRows.isNotEmpty) {
+          final latest = keluhanRows.first;
+          final tgl = Formatters.parseDate(latest['dilaporkan_pada']);
+          aktivitasTitle = latest['judul']?.toString() ?? 'Laporan Keluhan';
           aktivitasDate = tgl == null ? '-' : Formatters.tanggalPanjang(tgl);
-          aktivitasStatus = keluhan['status']?.toString();
+          aktivitasStatus = latest['status']?.toString();
+
+          for (final k in keluhanRows) {
+            final kJudul = k['judul']?.toString() ?? 'Laporan Keluhan';
+            final kStatus = k['status']?.toString();
+            final kTgl = Formatters.parseDate(k['dilaporkan_pada']);
+            final kTglStr = kTgl == null ? '' : Formatters.tanggalPanjang(kTgl);
+            final statusLabel = _formatStatusKeluhan(kStatus);
+
+            final Color kBg;
+            final Color kColor;
+            if (kStatus == 'selesai') {
+              kBg = const Color(0xFFDCE9D4);
+              kColor = const Color(0xFF2E6B3E);
+            } else if (kStatus == 'ditolak') {
+              kBg = const Color(0xFFFFE3E1);
+              kColor = const Color(0xFFC64A4A);
+            } else {
+              kBg = const Color(0xFFFFF0C2);
+              kColor = const Color(0xFFB54F00);
+            }
+
+            notifikasiList.add(
+              _TenantNotifItem(
+                title: 'Keluhan: $kJudul',
+                subtitle: kTglStr.isNotEmpty
+                    ? 'Status: $statusLabel • $kTglStr'
+                    : 'Status: $statusLabel',
+                icon: Icons.report_problem_rounded,
+                iconBg: kBg,
+                iconColor: kColor,
+                route: AppRoutes.tenantKeluhan,
+                isUnread: kStatus == 'diproses' || kStatus == 'selesai',
+              ),
+            );
+          }
         }
       } catch (e) {
         debugPrint('Dashboard keluhan fetch: $e');
       }
+
+      final badgeCount = notifikasiList.where((n) => n.isUnread).length;
 
       if (!mounted) return;
       setState(() {
@@ -225,10 +595,173 @@ class _DashboardPageState extends State<DashboardPage> {
         _aktivitasTitle = aktivitasTitle;
         _aktivitasDate = aktivitasDate;
         _aktivitasStatus = aktivitasStatus;
+        _daftarNotifikasi = notifikasiList;
+        _unreadDbNotifIds = unreadDbIds;
+        _jumlahNotifBadge = badgeCount;
       });
     } catch (e) {
       debugPrint('DashboardPage._muatDataDashboard: $e');
     }
+  }
+
+  Future<void> _tandaiNotifikasiDibaca(List<String> ids) async {
+    if (ids.isEmpty ||
+        !SupabaseService.isAvailable ||
+        !SupabaseService.isAuthenticated) {
+      return;
+    }
+    final client = Supabase.instance.client;
+    final user = client.auth.currentUser;
+    if (user == null) return;
+
+    try {
+      await client
+          .from('notifikasi')
+          .update({
+            'status': 'dibaca',
+            'dibaca_pada': DateTime.now().toUtc().toIso8601String(),
+          })
+          .inFilter('id', ids)
+          .eq('penerima_id', user.id);
+
+      if (!mounted) return;
+      final markedSet = ids.toSet();
+      final updatedList = _daftarNotifikasi
+          .map(
+            (item) => item.notifId != null && markedSet.contains(item.notifId)
+                ? item.copyWith(isUnread: false)
+                : item,
+          )
+          .toList();
+      setState(() {
+        _daftarNotifikasi = updatedList;
+        _unreadDbNotifIds = const [];
+        _jumlahNotifBadge = updatedList.where((n) => n.isUnread).length;
+      });
+    } catch (e) {
+      debugPrint('Dashboard tandai notifikasi dibaca error: $e');
+    }
+  }
+
+  void _tampilkanNotifikasiPenghuni() {
+    if (_unreadDbNotifIds.isNotEmpty) {
+      _tandaiNotifikasiDibaca(List<String>.from(_unreadDbNotifIds));
+    }
+
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFFFFFBF3),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(
+                    Icons.notifications_active_rounded,
+                    color: Color(0xFF854836),
+                  ),
+                  const SizedBox(width: 8),
+                  const Text(
+                    'Notifikasi Penghuni',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF4A3427),
+                    ),
+                  ),
+                  const Spacer(),
+                  if (_daftarNotifikasi.isNotEmpty)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFFB22C),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        '${_daftarNotifikasi.length} Info',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF3E2212),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              if (_daftarNotifikasi.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 16),
+                  child: Center(
+                    child: Text(
+                      'Belum ada notifikasi saat ini.',
+                      style: TextStyle(color: Colors.black54, fontSize: 13),
+                    ),
+                  ),
+                )
+              else
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 340),
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: _daftarNotifikasi.length,
+                    separatorBuilder: (_, _) => const Divider(height: 1),
+                    itemBuilder: (_, i) {
+                      final item = _daftarNotifikasi[i];
+                      return ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: CircleAvatar(
+                          backgroundColor: item.iconBg,
+                          child: Icon(
+                            item.icon,
+                            color: item.iconColor,
+                            size: 20,
+                          ),
+                        ),
+                        title: Text(
+                          item.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF4A3427),
+                          ),
+                        ),
+                        subtitle: Text(
+                          item.subtitle,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 11),
+                        ),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () {
+                          Navigator.pop(ctx);
+                          Navigator.of(context)
+                              .pushNamed(item.route)
+                              .then((_) {
+                                if (mounted) _muatDataDashboard();
+                              });
+                        },
+                      );
+                    },
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -276,8 +809,7 @@ class _DashboardPageState extends State<DashboardPage> {
                       ),
                     ),
                     InkWell(
-                      onTap: () =>
-                          Navigator.of(context).pushNamed(AppRoutes.kalender),
+                      onTap: _tampilkanNotifikasiPenghuni,
                       borderRadius: BorderRadius.circular(14),
                       child: Container(
                         padding: const EdgeInsets.all(10),
@@ -286,10 +818,40 @@ class _DashboardPageState extends State<DashboardPage> {
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(color: _cardBorder),
                         ),
-                        child: const Icon(
-                          Icons.notifications_rounded,
-                          size: 24,
-                          color: _primaryText,
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            const Icon(
+                              Icons.notifications_rounded,
+                              size: 24,
+                              color: _primaryText,
+                            ),
+                            if (_jumlahNotifBadge > 0)
+                              Positioned(
+                                right: -5,
+                                top: -5,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 5,
+                                    vertical: 1,
+                                  ),
+                                  decoration: const BoxDecoration(
+                                    color: Color(0xFFD32F2F),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Text(
+                                    _jumlahNotifBadge > 9
+                                        ? '9+'
+                                        : '$_jumlahNotifBadge',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
                       ),
                     ),
@@ -444,15 +1006,19 @@ class _DashboardPageState extends State<DashboardPage> {
         children: [
           Row(
             children: [
-              const Text(
-                'Tagihan Bulan Ini',
-                style: TextStyle(
-                  color: Colors.white70,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
+              const Expanded(
+                child: Text(
+                  'Tagihan Bulan Ini',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: Colors.white70,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
-              const Spacer(),
+              const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,

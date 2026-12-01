@@ -35,13 +35,18 @@ class _PengaturanScreenState extends State<PengaturanScreen> {
   }
 
   Future<void> _muatInfo() async {
-    await _viewModel.load();
-    final token = await TokenSessionService().baca();
-    if (!mounted) return;
-    setState(() {
-      _token = token;
-      _memuatInfo = false;
-    });
+    try {
+      await _viewModel.load();
+      final token = await TokenSessionService().baca();
+      if (!mounted) return;
+      setState(() {
+        _token = token;
+        _memuatInfo = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _memuatInfo = false);
+    }
   }
 
   @override
@@ -182,7 +187,7 @@ class _PengaturanScreenState extends State<PengaturanScreen> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
+            onPressed: () => Navigator.pop(ctx),
             child: const Text('Batal'),
           ),
           ElevatedButton(
@@ -289,7 +294,7 @@ class _PengaturanScreenState extends State<PengaturanScreen> {
               menuRow(Icons.info_outline, 'Tentang Aplikasi', () {
                 showAboutDialog(
                   context: context,
-                  applicationName: 'Kost Tujuh Belas',
+                  applicationName: 'Kostara',
                   applicationVersion: '1.0.0',
                 );
               }),

@@ -21,6 +21,7 @@ class _KostaraAppState extends State<KostaraApp> {
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
   StreamSubscription<AuthState>? _authSubscription;
   bool _resetDibuka = false;
+  bool _googleNavigating = false;
 
   @override
   void initState() {
@@ -30,6 +31,9 @@ class _KostaraAppState extends State<KostaraApp> {
           .listen((state) {
             if (state.event == AuthChangeEvent.passwordRecovery) {
               _bukaResetPassword();
+            } else if (state.event == AuthChangeEvent.signedOut) {
+              _resetDibuka = false;
+              _googleNavigating = false;
             } else if (state.event == AuthChangeEvent.signedIn) {
               final provider =
                   state.session?.user.appMetadata['provider']?.toString();
@@ -45,6 +49,8 @@ class _KostaraAppState extends State<KostaraApp> {
   }
 
   Future<void> _tanganiGoogleAdminMasuk() async {
+    if (_googleNavigating) return;
+    _googleNavigating = true;
     try {
       await const AuthService().pastikanProfilPemilik();
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -54,7 +60,7 @@ class _KostaraAppState extends State<KostaraApp> {
         );
       });
     } catch (_) {
-      // Abaikan jika navigator belum siap.
+      _googleNavigating = false;
     }
   }
 
@@ -96,7 +102,9 @@ class _KostaraAppState extends State<KostaraApp> {
       final navigator = _navigatorKey.currentState;
       if (navigator == null) return;
       _resetDibuka = true;
-      navigator.pushNamed(AppRoutes.resetPassword);
+      navigator.pushNamed(AppRoutes.resetPassword).whenComplete(() {
+        _resetDibuka = false;
+      });
     });
   }
 

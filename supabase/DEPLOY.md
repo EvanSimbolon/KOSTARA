@@ -24,6 +24,8 @@ Proyek: `https://cbvhufmufcredviwguko.supabase.co`
    - `supabase/migrations/20261125000002_maintenance_foto_dan_notif_admin.sql`
    - `supabase/migrations/20261126000000_auto_tagihan_dan_fix_pembayaran.sql`
    - `supabase/migrations/20261127000000_login_penghuni_no_hp.sql`
+   - `supabase/migrations/20261130000000_hardening_rls_tagihan_dan_undangan.sql`
+   - `supabase/migrations/20261201000000_fix_issues_7_to_11.sql`
 3. Klik **Run** untuk setiap file.
 
 Migrasi `20261112000000` menambah kolom `nama_tujuan`, `kamar_id`, dan
@@ -54,16 +56,10 @@ agar jadwal maintenance buatan pemilik tampil juga di akun penghuni.
    function** dengan nama `tambah-penghuni`).
 3. Ganti seluruh isi editor dengan isi
    `supabase/functions/tambah-penghuni/index.ts` dari repo ini.
-4. Pastikan **Verify JWT / Enforce JWT verification** = **OFF** (fungsi ini
-   dipanggil sebelum ada sesi login).
+4. Pastikan **Verify JWT with legacy secret** = **OFF** untuk `tambah-penghuni` (verifikasi JWT & otorisasi pemilik sudah dijalankan langsung di dalam kode fungsi via `admin.auth.getUser(jwt)` sesuai rekomendasi Supabase untuk proyek dengan publishable/secret key).
 5. Klik **Deploy**.
 
-## 3. Deploy Edge Function `masuk-penghuni`
-
-Ulangi langkah 2 dengan nama function `masuk-penghuni` dan file
-`supabase/functions/masuk-penghuni/index.ts`.
-
-## 4. Cek secret key
+## 3. Cek secret key
 
 Edge Function membutuhkan secret key untuk melewati RLS. Supabase otomatis
 menyediakan:
@@ -108,7 +104,6 @@ Respons sukses berisi `token`. Respons gagal berisi `error` yang jelas
 
 - Token disimpan hanya sebagai SHA-256 (`hash_token`).
 - Password akun penghuni diturunkan dari token dengan format `Kt-<token>-1a`.
-  Format ini dipakai di `supabase/functions/tambah-penghuni`,
-  `supabase/functions/masuk-penghuni`, dan
-  `lib/data/services/undangan_service.dart`. Ubah ketiganya bersamaan.
+  Format ini dipakai di `supabase/functions/tambah-penghuni` dan
+  `lib/data/services/auth_service.dart`. Ubah keduanya bersamaan.
 - Secret/service key hanya ada di server, tidak pernah di aplikasi Flutter.

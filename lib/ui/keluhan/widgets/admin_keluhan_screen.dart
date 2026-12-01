@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../data/services/maintenance_service.dart';
+import '../../../domain/models/supabase_maintenance_model.dart';
+
 class AdminKeluhanScreen extends StatefulWidget {
   const AdminKeluhanScreen({super.key});
 
@@ -11,6 +14,7 @@ class AdminKeluhanScreen extends StatefulWidget {
 
 class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
   final SupabaseClient _supabase = Supabase.instance.client;
+  final MaintenanceService _maintenanceService = MaintenanceService();
 
   static const List<String> _filters = [
     'Semua',
@@ -21,6 +25,7 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
 
   String _selectedFilter = 'Semua';
   bool _isLoading = true;
+  bool _isUpdatingStatus = false;
   String? _errorMessage;
   List<Map<String, dynamic>> _items = [];
 
@@ -70,32 +75,61 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
 
     try {
       final kosIds = await _ambilKosIdsPemilik();
+      if (kosIds.isEmpty) {
+        if (!mounted) return;
+        setState(() {
+          _items = [];
+          _isLoading = false;
+        });
+        return;
+      }
 
-      // Peta pelapor_id -> nomor kamar & kos_id dari penyewaan aktif
+      // Peta pelapor_id -> nomor kamar & kamar_id dari penyewaan (prioritas aktif)
       final kamarByPelapor = <String, String>{};
+      final kamarIdByPelapor = <String, String>{};
       final pelaporDiKosPemilik = <String>{};
-      if (kosIds.isNotEmpty) {
-        try {
-          final sewaRows = await _supabase
-              .from('penyewaan')
-              .select('penghuni_id, status, kamar!inner ( nomor_kamar, kos_id )')
-              .inFilter('kamar.kos_id', kosIds)
-              .order('tanggal_mulai', ascending: false);
+      try {
+        final sewaRows = await _supabase
+            .from('penyewaan')
+            .select(
+              'penghuni_id, kamar_id, status, '
+              'kamar!inner ( id, nomor_kamar, kos_id )',
+            )
+            .inFilter('kamar.kos_id', kosIds)
+            .order('tanggal_mulai', ascending: false);
 
-          for (final row in sewaRows) {
-            final pid = row['penghuni_id']?.toString();
-            final kamar = row['kamar'] as Map<String, dynamic>?;
-            final nomor = kamar?['nomor_kamar']?.toString();
-            if (pid != null) {
-              pelaporDiKosPemilik.add(pid);
-              if (nomor != null && !kamarByPelapor.containsKey(pid)) {
-                kamarByPelapor[pid] = nomor;
-              }
+        final activeRows = <Map<String, dynamic>>[];
+        final otherRows = <Map<String, dynamic>>[];
+        for (final raw in sewaRows) {
+          final row = Map<String, dynamic>.from(raw as Map);
+          final status = (row['status']?.toString() ?? '').toLowerCase();
+          if (status == 'aktif') {
+            activeRows.add(row);
+          } else {
+            otherRows.add(row);
+          }
+        }
+
+        for (final row in [...activeRows, ...otherRows]) {
+          final pid = row['penghuni_id']?.toString();
+          final kamar = row['kamar'] as Map<String, dynamic>?;
+          final nomor = kamar?['nomor_kamar']?.toString();
+          final kamarId =
+              row['kamar_id']?.toString() ?? kamar?['id']?.toString();
+          if (pid != null) {
+            pelaporDiKosPemilik.add(pid);
+            if (nomor != null && !kamarByPelapor.containsKey(pid)) {
+              kamarByPelapor[pid] = nomor;
+            }
+            if (kamarId != null &&
+                kamarId.isNotEmpty &&
+                !kamarIdByPelapor.containsKey(pid)) {
+              kamarIdByPelapor[pid] = kamarId;
             }
           }
-        } catch (e) {
-          debugPrint('AdminKeluhanScreen penyewaan lookup: $e');
         }
+      } catch (e) {
+        debugPrint('AdminKeluhanScreen penyewaan lookup: $e');
       }
 
       List<dynamic> rows;
@@ -103,22 +137,22 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
         rows = await _supabase
             .from('laporan_kerusakan')
             .select(
-              'id, pelapor_id, fasilitas_kamar_id, fasilitas_nama, '
+              'id, pelapor_id, fasilitas_kamar_id, fasilitas_nama, foto_url, '
               'judul, deskripsi, status, dilaporkan_pada, diselesaikan_pada, '
               'pengguna!laporan_kerusakan_pelapor_id_fkey ( nama_lengkap ), '
-              'fasilitas_kamar ( kamar ( nomor_kamar, kos_id ), '
+              'fasilitas_kamar ( kamar ( id, nomor_kamar, kos_id ), '
               'jenis_fasilitas ( nama_fasilitas ) )',
             )
             .order('dilaporkan_pada', ascending: false);
       } catch (_) {
-        // Fallback jika kolom fasilitas_nama belum ditambahkan di DB.
+        // Fallback jika kolom foto_url / fasilitas_nama belum ditambahkan di DB.
         rows = await _supabase
             .from('laporan_kerusakan')
             .select(
               'id, pelapor_id, fasilitas_kamar_id, '
               'judul, deskripsi, status, dilaporkan_pada, diselesaikan_pada, '
               'pengguna!laporan_kerusakan_pelapor_id_fkey ( nama_lengkap ), '
-              'fasilitas_kamar ( kamar ( nomor_kamar, kos_id ), '
+              'fasilitas_kamar ( kamar ( id, nomor_kamar, kos_id ), '
               'jenis_fasilitas ( nama_fasilitas ) )',
             )
             .order('dilaporkan_pada', ascending: false);
@@ -134,13 +168,13 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
         final fkJenis = fk?['jenis_fasilitas'] as Map<String, dynamic>?;
 
         final fkKosId = fkKamar?['kos_id']?.toString();
-        if (kosIds.isNotEmpty) {
-          final cocokKos =
-              (fkKosId != null && kosIds.contains(fkKosId)) ||
-              pelaporDiKosPemilik.contains(pelaporId);
-          if (!cocokKos) continue;
-        }
+        final cocokKos =
+            (fkKosId != null && kosIds.contains(fkKosId)) ||
+            pelaporDiKosPemilik.contains(pelaporId);
+        if (!cocokKos) continue;
 
+        final kamarId =
+            fkKamar?['id']?.toString() ?? kamarIdByPelapor[pelaporId];
         final nomorKamar =
             fkKamar?['nomor_kamar']?.toString() ??
             kamarByPelapor[pelaporId] ??
@@ -156,8 +190,10 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
           'deskripsi': row['deskripsi']?.toString() ?? '-',
           'status': (row['status']?.toString() ?? 'dilaporkan').toLowerCase(),
           'pelapor': pengguna?['nama_lengkap']?.toString() ?? 'Penghuni',
+          'kamar_id': kamarId,
           'kamar': nomorKamar,
           'fasilitas': fasilitasNama,
+          'foto_url': row['foto_url']?.toString(),
           'dilaporkan_pada': row['dilaporkan_pada']?.toString() ?? '',
         });
       }
@@ -177,6 +213,12 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
   }
 
   Future<void> _ubahStatus(Map<String, dynamic> item, String statusBaru) async {
+    if (_isUpdatingStatus) return;
+
+    setState(() {
+      _isUpdatingStatus = true;
+    });
+
     try {
       await _supabase
           .from('laporan_kerusakan')
@@ -188,13 +230,50 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
           })
           .eq('id', item['id']);
 
+      String pesanSnackBar =
+          'Status keluhan diubah menjadi ${_labelStatus(statusBaru)}';
+
+      if (statusBaru == 'diproses') {
+        final kamarId = item['kamar_id']?.toString();
+        if (kamarId != null && kamarId.isNotEmpty) {
+          final jenisPerawatan = '${item['judul']} (${item['fasilitas']})';
+          final batasTanggal = DateTime.now()
+              .subtract(const Duration(days: 7))
+              .toIso8601String()
+              .split('T')
+              .first;
+
+          final existing = await _supabase
+              .from('maintenance')
+              .select('id')
+              .eq('kamar_id', kamarId)
+              .eq('jenis_perawatan', jenisPerawatan)
+              .inFilter('status', ['Terjadwal', 'Proses'])
+              .gte('tanggal_perawatan', batasTanggal)
+              .limit(1);
+
+          if ((existing as List).isEmpty) {
+            await _maintenanceService.tambahMaintenance(
+              SupabaseMaintenanceModel(
+                id: '',
+                kamarId: kamarId,
+                jenisPerawatan: jenisPerawatan,
+                tanggalPerawatan: DateTime.now(),
+                status: 'Proses',
+                catatan:
+                    'Dari keluhan ${item['pelapor']}: ${item['deskripsi']}',
+              ),
+            );
+          }
+
+          pesanSnackBar =
+              'Status diubah ke Diproses & otomatis masuk ke daftar Maintenance';
+        }
+      }
+
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Status keluhan diubah menjadi ${_labelStatus(statusBaru)}',
-          ),
-        ),
+        SnackBar(content: Text(pesanSnackBar)),
       );
       await _muatKeluhan();
     } catch (e) {
@@ -202,10 +281,17 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Gagal memperbarui status: $e')),
       );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isUpdatingStatus = false;
+        });
+      }
     }
   }
 
   void _tampilkanPilihanStatus(Map<String, dynamic> item) {
+    if (_isUpdatingStatus) return;
     final statusSaatIni = item['status'] as String;
     showModalBottomSheet<void>(
       context: context,
@@ -439,7 +525,7 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
                     child: ListView.separated(
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
                       itemCount: list.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 12),
+                      separatorBuilder: (_, _) => const SizedBox(height: 12),
                       itemBuilder: (context, index) =>
                           _buildKeluhanCard(list[index]),
                     ),
@@ -550,14 +636,73 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
                 color: const Color(0xFF3A2D28),
               ),
             ),
+            if ((item['foto_url'] as String?)?.trim().isNotEmpty == true) ...[
+              const SizedBox(height: 10),
+              GestureDetector(
+                onTap: () => _tampilkanFotoKeluhan(item['foto_url'] as String),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: Stack(
+                    alignment: Alignment.bottomRight,
+                    children: [
+                      Image.network(
+                        item['foto_url'] as String,
+                        height: 140,
+                        width: double.infinity,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => Container(
+                          height: 80,
+                          color: const Color(0xFFF3E7CF),
+                          alignment: Alignment.center,
+                          child: const Text(
+                            'Foto keluhan gagal dimuat',
+                            style: TextStyle(fontSize: 11, color: Colors.black54),
+                          ),
+                        ),
+                      ),
+                      Container(
+                        margin: const EdgeInsets.all(8),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.65),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.zoom_in, color: Colors.white, size: 14),
+                            SizedBox(width: 4),
+                            Text(
+                              'Perbesar',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: 8),
             Row(
               children: [
-                Text(
-                  '${item['pelapor']} • ${_formatTanggal(item['dilaporkan_pada'] as String)}',
-                  style: GoogleFonts.inter(fontSize: 11, color: Colors.black54),
+                Expanded(
+                  child: Text(
+                    '${item['pelapor']} • ${_formatTanggal(item['dilaporkan_pada'] as String)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(fontSize: 11, color: Colors.black54),
+                  ),
                 ),
-                const Spacer(),
+                const SizedBox(width: 8),
                 Text(
                   'Ketuk untuk ubah status',
                   style: GoogleFonts.inter(
@@ -567,6 +712,36 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
                   ),
                 ),
               ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _tampilkanFotoKeluhan(String imageUrl) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.all(16),
+        child: Stack(
+          alignment: Alignment.topRight,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                color: Colors.black,
+                child: InteractiveViewer(
+                  minScale: 0.5,
+                  maxScale: 4.0,
+                  child: Image.network(imageUrl, fit: BoxFit.contain),
+                ),
+              ),
+            ),
+            IconButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              icon: const Icon(Icons.close, color: Colors.white, size: 28),
             ),
           ],
         ),

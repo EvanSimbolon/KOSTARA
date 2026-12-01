@@ -68,6 +68,12 @@ class _FormPenghuniScreenState extends State<FormPenghuniScreen> {
         _errorKamar = e.pesan;
         _memuatKamar = false;
       });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _errorKamar = 'Gagal memuat kamar kosong: $e';
+        _memuatKamar = false;
+      });
     }
   }
 
@@ -78,6 +84,7 @@ class _FormPenghuniScreenState extends State<FormPenghuniScreen> {
       firstDate: DateTime(2000),
       lastDate: DateTime(2100),
     );
+    if (!mounted) return;
     if (picked != null) {
       setState(() {
         _tanggalMulai = picked;

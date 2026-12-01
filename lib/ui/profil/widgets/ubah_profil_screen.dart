@@ -27,6 +27,7 @@ class _UbahProfilScreenState extends State<UbahProfilScreen> {
   late final TextEditingController namaCtrl;
   late final TextEditingController emailCtrl;
   late final TextEditingController telpCtrl;
+  late final TextEditingController kamarCtrl;
   File? foto;
   String? fotoUrl;
   bool loading = false;
@@ -38,6 +39,7 @@ class _UbahProfilScreenState extends State<UbahProfilScreen> {
     namaCtrl = TextEditingController(text: profil.nama);
     emailCtrl = TextEditingController(text: profil.email);
     telpCtrl = TextEditingController(text: profil.telp);
+    kamarCtrl = TextEditingController(text: profil.kamar);
     _muatProfil();
   }
 
@@ -49,13 +51,20 @@ class _UbahProfilScreenState extends State<UbahProfilScreen> {
       namaCtrl.text = _viewModel.profil.nama;
       emailCtrl.text = _viewModel.profil.email;
       telpCtrl.text = _viewModel.profil.telp;
+      kamarCtrl.text = _viewModel.profil.kamar;
       fotoUrl = _viewModel.profil.fotoUrl;
     });
   }
 
   Future<void> pilihFoto() async {
-    final picked = await _imagePicker.pickImageFromGallery();
-    if (picked != null) setState(() => foto = picked);
+    try {
+      final picked = await _imagePicker.pickImageFromGallery();
+      if (!mounted) return;
+      if (picked != null) setState(() => foto = picked);
+    } catch (e) {
+      if (!mounted) return;
+      showSnack(context, 'Gagal memilih foto: $e');
+    }
   }
 
   Future<void> simpan() async {
@@ -107,9 +116,11 @@ class _UbahProfilScreenState extends State<UbahProfilScreen> {
 
   @override
   void dispose() {
+    _viewModel.dispose();
     namaCtrl.dispose();
     emailCtrl.dispose();
     telpCtrl.dispose();
+    kamarCtrl.dispose();
     super.dispose();
   }
 
@@ -205,15 +216,15 @@ class _UbahProfilScreenState extends State<UbahProfilScreen> {
               field('No. Telepon', telpCtrl, type: TextInputType.phone),
               field(
                 'Nomor Kamar',
-                TextEditingController(text: _viewModel.profil.kamar),
+                kamarCtrl,
                 readOnly: true,
               ),
             ],
           ),
           ActionButtons(
-            submitLabel: 'Simpan',
+            submitLabel: loading ? 'Menyimpan...' : 'Simpan',
             onCancel: widget.onBack,
-            onSubmit: simpan,
+            onSubmit: loading ? () {} : simpan,
           ),
         ],
       ),

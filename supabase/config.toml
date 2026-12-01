@@ -3,9 +3,6 @@
 project_id = "cbvhufmufcredviwguko"
 
 [functions.tambah-penghuni]
-# Dipanggil dari aplikasi sebelum pengguna punya sesi login,
-# jadi verifikasi JWT harus dimatikan.
-verify_jwt = false
-
-[functions.masuk-penghuni]
+# Matikan legacy gateway JWT check; verifikasi JWT + otorisasi pemilik
+# dilakukan langsung di dalam kode fungsi via `admin.auth.getUser(jwt)`.
 verify_jwt = false

@@ -96,9 +96,30 @@ class _FasilitasKamarPageState
       ),
     );
 
+    if (!mounted) return;
     if (hasil == true) {
       _loadData();
     }
+  }
+
+  Future<void> _tambahJenisFasilitas() async {
+    final hasil = await showDialog<JenisFasilitasModel>(
+      context: context,
+      builder: (_) => _TambahJenisFasilitasDialog(service: _service),
+    );
+
+    if (!mounted || hasil == null) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Master fasilitas "${hasil.namaFasilitas}" berhasil disimpan.',
+        ),
+        backgroundColor: const Color(0xFF2E7D32),
+      ),
+    );
+
+    await _loadData();
   }
 
   Future<void> _edit(
@@ -117,6 +138,7 @@ class _FasilitasKamarPageState
       ),
     );
 
+    if (!mounted) return;
     if (hasil == true) {
       _loadData();
     }
@@ -298,7 +320,40 @@ class _FasilitasKamarPageState
                       ),
                     ),
                   ),
+                  Tooltip(
+                    message: 'Tambah Master Fasilitas',
+                    child: TextButton.icon(
+                      onPressed: _tambahJenisFasilitas,
+                      icon: const Icon(
+                        Icons.add_circle_outline,
+                        color: Color(0xFF5A2A06),
+                        size: 18,
+                      ),
+                      label: const Text(
+                        'Jenis',
+                        style: TextStyle(
+                          color: Color(0xFF5A2A06),
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                        ),
+                      ),
+                      style: TextButton.styleFrom(
+                        backgroundColor: const Color(0xFFFFB22C),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
                   IconButton(
+                    tooltip: 'Tambah Fasilitas Kamar',
                     onPressed:
                     _tambah,
                     icon:
@@ -432,6 +487,16 @@ class _FasilitasKamarPageState
                 ),
                 foregroundColor:
                 Colors.white,
+              ),
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: _tambahJenisFasilitas,
+              icon: const Icon(Icons.add_circle_outline),
+              label: const Text('Tambah Master Fasilitas'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFF753924),
+                side: const BorderSide(color: Color(0xFF753924)),
               ),
             ),
           ],
@@ -613,6 +678,141 @@ class _FasilitasKamarPageState
           );
         },
       ),
+    );
+  }
+}
+
+class _TambahJenisFasilitasDialog extends StatefulWidget {
+  final FasilitasKamarService service;
+
+  const _TambahJenisFasilitasDialog({required this.service});
+
+  @override
+  State<_TambahJenisFasilitasDialog> createState() =>
+      _TambahJenisFasilitasDialogState();
+}
+
+class _TambahJenisFasilitasDialogState
+    extends State<_TambahJenisFasilitasDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _namaController = TextEditingController();
+  final _deskripsiController = TextEditingController();
+  bool _isSaving = false;
+  String? _errorText;
+
+  @override
+  void dispose() {
+    _namaController.dispose();
+    _deskripsiController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _simpan() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    setState(() {
+      _isSaving = true;
+      _errorText = null;
+    });
+
+    try {
+      final hasil = await widget.service.tambahJenisFasilitas(
+        namaFasilitas: _namaController.text,
+        deskripsi: _deskripsiController.text,
+      );
+
+      if (!mounted) return;
+      Navigator.of(context).pop(hasil);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isSaving = false;
+        _errorText = 'Gagal menyimpan jenis fasilitas: $e';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text(
+        'Tambah Master Fasilitas',
+        style: TextStyle(
+          color: Color(0xFF753924),
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+      content: Form(
+        key: _formKey,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextFormField(
+                controller: _namaController,
+                enabled: !_isSaving,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(
+                  labelText: 'Nama Fasilitas',
+                  hintText: 'Contoh: AC, WiFi, Lemari',
+                  border: OutlineInputBorder(),
+                ),
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return 'Nama fasilitas wajib diisi.';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _deskripsiController,
+                enabled: !_isSaving,
+                maxLines: 2,
+                decoration: const InputDecoration(
+                  labelText: 'Deskripsi (Opsional)',
+                  hintText: 'Keterangan singkat fasilitas',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              if (_errorText != null) ...[
+                const SizedBox(height: 10),
+                Text(
+                  _errorText!,
+                  style: const TextStyle(
+                    color: Color(0xFFB3261E),
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _isSaving ? null : () => Navigator.of(context).pop(),
+          child: const Text('Batal'),
+        ),
+        ElevatedButton(
+          onPressed: _isSaving ? null : _simpan,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: const Color(0xFF753924),
+            foregroundColor: Colors.white,
+          ),
+          child: _isSaving
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                )
+              : const Text('Simpan'),
+        ),
+      ],
     );
   }
 }

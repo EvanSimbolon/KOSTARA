@@ -99,7 +99,10 @@ class _ProfilScreenState extends State<ProfilScreen> {
             onPressed: () async {
               final navigator = Navigator.of(context);
               navigator.pop();
-              await const AuthService().logout();
+              try {
+                await const AuthService().logout();
+              } catch (_) {}
+              if (!mounted) return;
               navigator.pushNamedAndRemoveUntil(
                 AppRoutes.landing,
                 (route) => false,

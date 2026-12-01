@@ -17,11 +17,10 @@ class _VerifPembayaranState extends State<verif_pembayaran> {
   bool _isProcessing = false;
 
   /// Memproses aksi Tolak / Terima pembayaran melalui PembayaranViewModel
-  Future<void> _prosesVerifikasi(
-      BuildContext context, {
-        required Pembayaran item,
-        required bool statusSetuju,
-      }) async {
+  Future<void> _prosesVerifikasi({
+    required Pembayaran item,
+    required bool statusSetuju,
+  }) async {
     setState(() {
       _isProcessing = true;
     });
@@ -559,7 +558,6 @@ class _VerifPembayaranState extends State<verif_pembayaran> {
             height: 48,
             child: OutlinedButton(
               onPressed: () => _prosesVerifikasi(
-                context,
                 item: item,
                 statusSetuju: false,
               ),
@@ -590,7 +588,6 @@ class _VerifPembayaranState extends State<verif_pembayaran> {
             height: 48,
             child: ElevatedButton(
               onPressed: () => _prosesVerifikasi(
-                context,
                 item: item,
                 statusSetuju: true,
               ),

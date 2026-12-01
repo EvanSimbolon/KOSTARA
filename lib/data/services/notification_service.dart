@@ -34,6 +34,11 @@ class NotificationService {
     await androidPlugin?.requestExactAlarmsPermission();
   }
 
+  void stopListening() {
+    _subscription?.cancel();
+    _subscription = null;
+  }
+
   // Mendengarkan data notifikasi dari Supabase
   void listenToNotifikasi(String userId) {
     _subscription?.cancel();
@@ -46,15 +51,15 @@ class NotificationService {
       final activeNotifIds = <int>{};
 
       for (var item in data) {
-        final int notifId = item['id'].hashCode;
+        final int notifId = item['id'].hashCode & 0x7FFFFFFF;
 
         if (item['status'] == 'menunggu') {
           activeNotifIds.add(notifId);
 
-          final String? jadwalStr = item['dijadwalkan_pada'];
-          final DateTime waktuJadwal = jadwalStr != null
-              ? DateTime.parse(jadwalStr).toLocal()
-              : DateTime.now();
+          final String? jadwalStr = item['dijadwalkan_pada']?.toString();
+          final DateTime waktuJadwal =
+              (jadwalStr != null ? DateTime.tryParse(jadwalStr)?.toLocal() : null) ??
+                  DateTime.now();
 
           if (waktuJadwal.isAfter(DateTime.now())) {
             // Belum waktunya -> Jadwalkan alarm lokal H-1
@@ -72,10 +77,14 @@ class NotificationService {
               body: item['pesan'] ?? '',
             );
 
-            await Supabase.instance.client.from('notifikasi').update({
-              'status': 'terkirim',
-              'dikirim_pada': DateTime.now().toUtc().toIso8601String(),
-            }).eq('id', item['id']);
+            try {
+              await Supabase.instance.client.from('notifikasi').update({
+                'status': 'terkirim',
+                'dikirim_pada': DateTime.now().toUtc().toIso8601String(),
+              }).eq('id', item['id']);
+            } catch (e) {
+              debugPrint('NotificationService update status error: $e');
+            }
           }
         } else if (item['status'] == 'gagal') {
           await _notificationsPlugin.cancel(id: notifId);

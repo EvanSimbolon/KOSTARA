@@ -104,15 +104,54 @@ class _RiwayatPembayaranScreenState extends State<RiwayatPembayaranScreen> {
         ),
         const SizedBox(height: 12),
         Expanded(
-          child: data.isEmpty
-              ? const Center(
-                  child: Text('Tidak ada data', style: TextStyle(fontSize: 12)),
+          child: _viewModel.isLoading
+              ? const Center(child: CircularProgressIndicator())
+              : _viewModel.errorMessage != null
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          _viewModel.errorMessage!,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFFB3261E),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        ElevatedButton(
+                          onPressed: _viewModel.load,
+                          child: const Text('Coba Lagi'),
+                        ),
+                      ],
+                    ),
+                  ),
                 )
-              : ListView.separated(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  itemCount: data.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 10),
-                  itemBuilder: (_, i) => RiwayatCard(data[i]),
+              : RefreshIndicator(
+                  onRefresh: _viewModel.load,
+                  child: data.isEmpty
+                      ? ListView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          children: const [
+                            SizedBox(height: 100),
+                            Center(
+                              child: Text(
+                                'Tidak ada data',
+                                style: TextStyle(fontSize: 12),
+                              ),
+                            ),
+                          ],
+                        )
+                      : ListView.separated(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          itemCount: data.length,
+                          separatorBuilder: (_, __) =>
+                              const SizedBox(height: 10),
+                          itemBuilder: (_, i) => RiwayatCard(data[i]),
+                        ),
                 ),
         ),
       ],

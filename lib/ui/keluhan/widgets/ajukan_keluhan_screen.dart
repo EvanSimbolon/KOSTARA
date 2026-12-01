@@ -101,8 +101,19 @@ class _AjukanKeluhanScreenState extends State<AjukanKeluhanScreen> {
   }
 
   Future<void> pilihFoto() async {
-    final picked = await ImagePicker().pickImage(source: ImageSource.gallery);
-    if (picked != null) setState(() => foto = File(picked.path));
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 80,
+      );
+      if (!mounted) return;
+      if (picked != null) setState(() => foto = File(picked.path));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal memilih foto: $e')),
+      );
+    }
   }
 
   bool loading = false;
@@ -132,14 +143,35 @@ class _AjukanKeluhanScreenState extends State<AjukanKeluhanScreen> {
 
     setState(() => loading = true);
     try {
-      await client.from('laporan_kerusakan').insert({
+      String? fotoUrl;
+      if (foto != null) {
+        final namaFile = foto!.path.split(RegExp(r'[\\/]')).last;
+        final ext = namaFile.contains('.') ? namaFile.split('.').last : 'jpg';
+        final path = '${user.id}/${DateTime.now().millisecondsSinceEpoch}.$ext';
+        await client.storage.from('foto-keluhan').upload(path, foto!);
+        fotoUrl = client.storage.from('foto-keluhan').getPublicUrl(path);
+      }
+
+      final payload = <String, dynamic>{
         'pelapor_id': user.id,
         'fasilitas_kamar_id': fasilitasId,
         if (fasilitasId == null) 'fasilitas_nama': fasilitasNama,
         'judul': kategori,
         'deskripsi': deskripsiCtrl.text.trim(),
         'status': 'dilaporkan',
-      });
+        if (fotoUrl != null) 'foto_url': fotoUrl,
+      };
+
+      try {
+        await client.from('laporan_kerusakan').insert(payload);
+      } on PostgrestException catch (e) {
+        if (fotoUrl != null && e.message.toLowerCase().contains('foto_url')) {
+          payload.remove('foto_url');
+          await client.from('laporan_kerusakan').insert(payload);
+        } else {
+          rethrow;
+        }
+      }
 
       if (!mounted) return;
       ScaffoldMessenger.of(
@@ -265,6 +297,7 @@ class _AjukanKeluhanScreenState extends State<AjukanKeluhanScreen> {
               foto = null;
             }),
             onSubmit: loading ? () {} : kirimKeluhan,
+            submitLabel: loading ? 'Mengirim...' : 'Kirim',
           ),
         ],
       ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:belajar_dart/data/services/auth_service.dart';
 import 'package:belajar_dart/routing/app_routes.dart';
+import 'package:belajar_dart/ui/core/themes/app_colors.dart';
 import 'package:belajar_dart/ui/profil/view_models/profil_view_model.dart';
 
 class ProfilPage extends StatefulWidget {
@@ -21,7 +22,6 @@ class _ProfilPageState extends State<ProfilPage> {
   static const Color _avatarBackground = Color(0xFFF3E4D2);
   static const Color _activeOrange = Color(0xFFF5A623);
   static const Color _navBorder = Color(0xFF303030);
-  static const Color _logoutRed = Color(0xFFED6969);
 
   final ProfilViewModel _viewModel = ProfilViewModel();
 
@@ -208,7 +208,7 @@ class _ProfilPageState extends State<ProfilPage> {
                     child: Text(
                       _viewModel.errorMessage!,
                       style: const TextStyle(
-                        color: _logoutRed,
+                        color: redLogout,
                         fontSize: 10,
                         fontFamily: 'Inter',
                       ),
@@ -235,27 +235,24 @@ class _ProfilPageState extends State<ProfilPage> {
                 Positioned(
                   left: 138,
                   top: 489,
-                  child: GestureDetector(
-                    onTap: () async {
-                      await const AuthService().logout();
-                      if (!context.mounted) return;
-                      Navigator.of(context).pushNamedAndRemoveUntil(
-                        AppRoutes.landing,
-                        (route) => false,
-                      );
-                    },
-                    child: Container(
-                      width: 150,
-                      height: 30,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: _logoutRed,
-                        borderRadius: BorderRadius.circular(8),
+                  child: SizedBox(
+                    width: 150,
+                    height: 30,
+                    child: ElevatedButton(
+                      onPressed: () => _konfirmasiKeluar(context),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: redLogout,
+                        foregroundColor: Colors.white,
+                        padding: EdgeInsets.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
                       ),
                       child: const Text(
                         'Keluar',
                         style: TextStyle(
-                          color: _primaryText,
+                          color: Colors.white,
                           fontSize: 13,
                           fontFamily: 'Inter',
                           fontWeight: FontWeight.w700,
@@ -269,6 +266,37 @@ class _ProfilPageState extends State<ProfilPage> {
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  void _konfirmasiKeluar(BuildContext context) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Keluar'),
+        content: const Text('Yakin ingin keluar dari akun?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () async {
+              final navigator = Navigator.of(context);
+              Navigator.pop(dialogContext);
+              try {
+                await const AuthService().logout();
+              } catch (_) {}
+              if (!mounted) return;
+              navigator.pushNamedAndRemoveUntil(
+                AppRoutes.landing,
+                (route) => false,
+              );
+            },
+            child: const Text('Keluar', style: TextStyle(color: redLogout)),
+          ),
+        ],
       ),
     );
   }
@@ -394,11 +422,17 @@ class _ProfilPageState extends State<ProfilPage> {
               onTap: () =>
                   Navigator.of(context).popUntil((route) => route.isFirst),
             ),
-            _buildNavItem(icon: Icons.bed, label: 'Kamar'),
+            _buildNavItem(
+              icon: Icons.bed,
+              label: 'Kamar',
+              onTap: () =>
+                  Navigator.of(context).pushNamed(AppRoutes.dataKamar),
+            ),
             _buildNavItem(
               icon: Icons.credit_card,
               label: 'Pembayaran',
-              onTap: () => Navigator.of(context).pushNamed(AppRoutes.kalender),
+              onTap: () =>
+                  Navigator.of(context).pushNamed(AppRoutes.dataPembayaran),
             ),
             _buildNavItem(
               icon: Icons.build,

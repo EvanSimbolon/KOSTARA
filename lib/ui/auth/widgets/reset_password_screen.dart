@@ -32,7 +32,9 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     setState(() => _memuat = true);
     try {
       await const AuthService().simpanKataSandiBaru(_sandiBaru.text);
-      await const AuthService().logout();
+      try {
+        await const AuthService().logout();
+      } catch (_) {}
       if (!mounted) return;
       showSnack(
         context,
@@ -149,7 +151,9 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   }
 
   Future<void> _kembali() async {
-    await const AuthService().logout();
+    try {
+      await const AuthService().logout();
+    } catch (_) {}
     if (!mounted) return;
     Navigator.of(context)
         .pushNamedAndRemoveUntil(AppRoutes.landing, (route) => false);

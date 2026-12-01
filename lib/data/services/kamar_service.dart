@@ -107,7 +107,7 @@ class KamarService {
   // =========================
   // MENAMBAHKAN KAMAR
   // =========================
-  Future<void> tambahKamar(SupabaseKamarModel kamar) async {
+  Future<String> tambahKamar(SupabaseKamarModel kamar) async {
     final payload = <String, dynamic>{
       'kos_id': kamar.kosId,
       'nomor_kamar': kamar.nomorKamar,
@@ -118,12 +118,21 @@ class KamarService {
     };
 
     try {
-      await _supabase.from('kamar').insert(payload);
+      final result = await _supabase
+          .from('kamar')
+          .insert(payload)
+          .select('id')
+          .single();
+      return result['id'].toString();
     } on PostgrestException catch (e) {
       if (kamar.fotoUrl != null && e.message.contains('foto_url')) {
         payload.remove('foto_url');
-        await _supabase.from('kamar').insert(payload);
-        return;
+        final result = await _supabase
+            .from('kamar')
+            .insert(payload)
+            .select('id')
+            .single();
+        return result['id'].toString();
       }
       rethrow;
     }

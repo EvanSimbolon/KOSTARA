@@ -34,7 +34,6 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
   @override
   void initState() {
     super.initState();
-    debugPrint('DASH: initState versi baru jalan');
     final user = supabase.auth.currentUser;
     if (user != null) {
       NotificationService().listenToNotifikasi(user.id);
@@ -153,15 +152,25 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
   /// Pengambilan data awal (select biasa) sesuai kos_id pemilik -> tetap jalan walau realtime gagal
   Future<void> _muatAwal() async {
     final kosIds = await _ambilKosIdsPemilik();
+    if (kosIds.isEmpty) {
+      if (!mounted) return;
+      setState(() {
+        totalPenghuni = 0;
+        totalPembayaran = 0;
+        totalMenunggu = 0;
+        jumlahMenunggu = 0;
+        daftarMenunggu = [];
+        loadingPenghuni = false;
+        loadingPembayaran = false;
+      });
+      return;
+    }
 
     try {
-      final query = supabase
+      final data = await supabase
           .from('penyewaan')
-          .select('id, penghuni_id, status, tanggal_mulai, tanggal_selesai, kamar!inner ( kos_id )');
-      final data = kosIds.isNotEmpty
-          ? await query.inFilter('kamar.kos_id', kosIds)
-          : await query;
-      debugPrint('DASH penyewaan select: ${data.length} baris');
+          .select('id, penghuni_id, status, tanggal_mulai, tanggal_selesai, kamar!inner ( kos_id )')
+          .inFilter('kamar.kos_id', kosIds);
       _hitungPenghuni(List<Map<String, dynamic>>.from(data));
     } catch (e) {
       debugPrint('DASH penyewaan select ERROR: $e');

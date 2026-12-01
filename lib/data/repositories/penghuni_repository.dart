@@ -62,74 +62,6 @@ class PenghuniRepository {
     return ids.toList();
   }
 
-  /// Menghapus otomatis penyewaan & keanggotaan penghuni yang sudah tidak aktif
-  /// (status berakhir/dihentikan atau tanggal_selesai sudah lewat).
-  Future<void> _bersihkanPenghuniTidakAktif(List<String> kosIds) async {
-    for (final kosId in kosIds) {
-      try {
-        await SupabaseService.client.rpc(
-          'hapus_penghuni_tidak_aktif',
-          params: {'p_kos_id': kosId},
-        );
-        continue;
-      } catch (e) {
-        debugPrint('RPC hapus_penghuni_tidak_aktif fallback ($kosId): $e');
-      }
-
-      // Fallback langsung dari klien jika RPC belum dideploy.
-      try {
-        final rows = await SupabaseService.client
-            .from('penyewaan')
-            .select('id, penghuni_id, status, kamar!inner(kos_id)')
-            .eq('kamar.kos_id', kosId);
-
-        final inactiveIds = <String>[];
-        final inactiveUserIds = <String>{};
-        final activeUserIds = <String>{};
-
-        for (final row in rows) {
-          final id = row['id']?.toString();
-          final penghuniId = row['penghuni_id']?.toString();
-          final status = row['status']?.toString();
-          final isInactive = status != 'aktif' && status != 'menunggu_mulai';
-
-          if (isInactive) {
-            if (id != null) inactiveIds.add(id);
-            if (penghuniId != null) inactiveUserIds.add(penghuniId);
-          } else {
-            if (penghuniId != null) activeUserIds.add(penghuniId);
-          }
-        }
-
-        for (final sewaId in inactiveIds) {
-          try {
-            await SupabaseService.client
-                .from('penyewaan')
-                .delete()
-                .eq('id', sewaId);
-          } catch (e) {
-            debugPrint('Fallback hapus penyewaan $sewaId gagal: $e');
-          }
-        }
-
-        for (final uid in inactiveUserIds.difference(activeUserIds)) {
-          try {
-            await SupabaseService.client
-                .from('anggota_kos')
-                .delete()
-                .eq('kos_id', kosId)
-                .eq('pengguna_id', uid)
-                .eq('peran', 'penghuni');
-          } catch (e) {
-            debugPrint('Fallback hapus anggota_kos $uid gagal: $e');
-          }
-        }
-      } catch (e) {
-        debugPrint('Fallback bersihkan penghuni tidak aktif gagal: $e');
-      }
-    }
-  }
-
   /// Menghapus satu penyewaan penghuni dari database secara langsung.
   Future<void> hapusPenghuni(String penyewaanId) async {
     if (!SupabaseService.isAvailable) return;
@@ -172,24 +104,20 @@ class PenghuniRepository {
     if (!SupabaseService.isAvailable) return getDemoDaftarPenghuni();
 
     final kosIds = await _ambilKosIdsPemilik();
-    if (kosIds.isNotEmpty) {
-      await _bersihkanPenghuniTidakAktif(kosIds);
+    if (kosIds.isEmpty) {
+      return const [];
     }
 
-    var query = SupabaseService.client
+    final rows = await SupabaseService.client
         .from('penyewaan')
         .select(
           'id,penghuni_id,status,tanggal_mulai,tanggal_selesai,'
           'pengguna!penyewaan_penghuni_id_fkey(nama_lengkap),'
           'kamar!inner(nomor_kamar,kos_id)',
         )
-        .inFilter('status', ['aktif', 'menunggu_mulai']);
-
-    if (kosIds.isNotEmpty) {
-      query = query.inFilter('kamar.kos_id', kosIds);
-    }
-
-    final rows = await query.order('tanggal_mulai', ascending: false);
+        .inFilter('status', ['aktif', 'menunggu_mulai'])
+        .inFilter('kamar.kos_id', kosIds)
+        .order('tanggal_mulai', ascending: false);
 
     final result = <Penghuni>[];
     final seen = <String>{};

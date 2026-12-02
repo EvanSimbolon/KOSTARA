@@ -1,6 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:belajar_dart/ui/core/themes/app_colors.dart';
+import 'package:kostara/ui/core/themes/app_colors.dart';
 
 // ---------- KOMPONEN BERSAMA ----------
 class PageHeader extends StatelessWidget {

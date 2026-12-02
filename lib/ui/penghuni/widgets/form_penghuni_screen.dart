@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
-import 'package:belajar_dart/data/services/undangan_service.dart';
-import 'package:belajar_dart/ui/core/themes/app_theme.dart';
+import 'package:kostara/data/services/undangan_service.dart';
+import 'package:kostara/ui/core/themes/app_theme.dart';
 
 class FormPenghuniScreen extends StatefulWidget {
   const FormPenghuniScreen({super.key});

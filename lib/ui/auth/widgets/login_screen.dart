@@ -2,10 +2,10 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import 'package:belajar_dart/data/services/auth_service.dart';
-import 'package:belajar_dart/routing/app_routes.dart';
-import 'package:belajar_dart/ui/auth/view_models/login_view_model.dart';
-import 'package:belajar_dart/ui/core/motion/kostara_motion.dart';
+import 'package:kostara/data/services/auth_service.dart';
+import 'package:kostara/routing/app_routes.dart';
+import 'package:kostara/ui/auth/view_models/login_view_model.dart';
+import 'package:kostara/ui/core/motion/kostara_motion.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key, this.isAdmin = false});

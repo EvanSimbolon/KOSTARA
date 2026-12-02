@@ -2,8 +2,8 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
-import 'package:belajar_dart/data/services/supabase_service.dart';
-import 'package:belajar_dart/domain/models/profil.dart';
+import 'package:kostara/data/services/supabase_service.dart';
+import 'package:kostara/domain/models/profil.dart';
 
 class ProfilRepository extends ChangeNotifier {
   ProfilRepository._();

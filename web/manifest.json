@@ -1,11 +1,11 @@
 {
-    "name": "belajar_dart",
-    "short_name": "belajar_dart",
+    "name": "KOSTARA",
+    "short_name": "KOSTARA",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#FFF7D4",
+    "theme_color": "#854836",
+    "description": "KOSTARA — Aplikasi Manajemen Kos berbasis Flutter untuk Pemilik & Penghuni.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

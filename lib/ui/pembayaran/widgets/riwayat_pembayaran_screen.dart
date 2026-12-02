@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:belajar_dart/domain/models/riwayat_pembayaran.dart';
-import 'package:belajar_dart/ui/core/motion/kostara_motion.dart';
-import 'package:belajar_dart/ui/core/themes/app_colors.dart';
-import 'package:belajar_dart/ui/core/ui/common_widgets.dart';
-import 'package:belajar_dart/ui/pembayaran/view_models/riwayat_pembayaran_view_model.dart';
+import 'package:kostara/domain/models/riwayat_pembayaran.dart';
+import 'package:kostara/ui/core/motion/kostara_motion.dart';
+import 'package:kostara/ui/core/themes/app_colors.dart';
+import 'package:kostara/ui/core/ui/common_widgets.dart';
+import 'package:kostara/ui/pembayaran/view_models/riwayat_pembayaran_view_model.dart';
 
 // ---------- HALAMAN: RIWAYAT PEMBAYARAN ----------
 class RiwayatPembayaranScreen extends StatefulWidget {

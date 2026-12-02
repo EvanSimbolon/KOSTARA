@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'package:belajar_dart/ui/core/motion/kostara_motion.dart';
+import 'package:kostara/ui/core/motion/kostara_motion.dart';
 
 /// Membuka penampil foto profil layar penuh yang mendukung cubit (pinch-to-zoom),
 /// geser (pan), dan ketuk 2x (double-tap zoom) untuk akun penghuni maupun admin.

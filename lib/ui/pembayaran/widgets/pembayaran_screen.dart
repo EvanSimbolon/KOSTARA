@@ -3,10 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:belajar_dart/domain/models/pembayaran.dart';
-import 'package:belajar_dart/routing/app_routes.dart';
-import 'package:belajar_dart/ui/core/motion/kostara_motion.dart';
-import 'package:belajar_dart/ui/pembayaran/view_models/pembayaran_view_model.dart';
+import 'package:kostara/domain/models/pembayaran.dart';
+import 'package:kostara/routing/app_routes.dart';
+import 'package:kostara/ui/core/motion/kostara_motion.dart';
+import 'package:kostara/ui/pembayaran/view_models/pembayaran_view_model.dart';
 
 class DataPembayaranPage extends StatefulWidget {
   const DataPembayaranPage({super.key});

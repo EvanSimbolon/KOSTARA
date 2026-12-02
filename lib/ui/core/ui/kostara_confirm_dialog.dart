@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'package:belajar_dart/ui/core/motion/kostara_motion.dart';
+import 'package:kostara/ui/core/motion/kostara_motion.dart';
 
 /// Nada semantik dialog konfirmasi KOSTARA.
 enum KostaraDialogTone {

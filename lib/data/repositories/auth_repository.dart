@@ -1,4 +1,4 @@
-import 'package:belajar_dart/data/services/auth_service.dart';
+import 'package:kostara/data/services/auth_service.dart';
 
 class AuthRepository {
   const AuthRepository({AuthService service = const AuthService()})

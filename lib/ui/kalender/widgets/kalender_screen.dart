@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'package:belajar_dart/data/services/auth_service.dart';
-import 'package:belajar_dart/data/services/supabase_service.dart';
-import 'package:belajar_dart/ui/core/motion/kostara_motion.dart';
+import 'package:kostara/data/services/auth_service.dart';
+import 'package:kostara/data/services/supabase_service.dart';
+import 'package:kostara/ui/core/motion/kostara_motion.dart';
 
 class KalenderScreen extends StatefulWidget {
   const KalenderScreen({super.key});

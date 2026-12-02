@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 
-import 'package:belajar_dart/data/repositories/penghuni_repository.dart';
-import 'package:belajar_dart/domain/models/penghuni.dart';
+import 'package:kostara/data/repositories/penghuni_repository.dart';
+import 'package:kostara/domain/models/penghuni.dart';
 
 class PenghuniViewModel extends ChangeNotifier {
   PenghuniViewModel({

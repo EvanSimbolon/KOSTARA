@@ -1,5 +1,5 @@
-name: belajar_dart
-description: "Kostara - Aplikasi pengelolaan kos (penghuni & admin)."
+name: kostara
+description: "KOSTARA - Aplikasi manajemen kos berbasis Flutter untuk pemilik dan penghuni."
 publish_to: 'none'
 version: 1.0.0+1
 

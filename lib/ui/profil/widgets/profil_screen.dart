@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 
-import 'package:belajar_dart/config/app_locale.dart';
-import 'package:belajar_dart/data/services/auth_service.dart';
-import 'package:belajar_dart/data/services/notification_service.dart';
-import 'package:belajar_dart/routing/app_routes.dart';
-import 'package:belajar_dart/ui/core/ui/kostara_confirm_dialog.dart';
-import 'package:belajar_dart/ui/core/ui/kostara_profile_photo_viewer.dart';
-import 'package:belajar_dart/ui/profil/view_models/profil_view_model.dart';
-import 'package:belajar_dart/ui/profil/widgets/kostara_language_sheet.dart';
-import 'package:belajar_dart/ui/profil/widgets/kostara_profile_sections.dart';
+import 'package:kostara/config/app_locale.dart';
+import 'package:kostara/data/services/auth_service.dart';
+import 'package:kostara/data/services/notification_service.dart';
+import 'package:kostara/routing/app_routes.dart';
+import 'package:kostara/ui/core/ui/kostara_confirm_dialog.dart';
+import 'package:kostara/ui/core/ui/kostara_profile_photo_viewer.dart';
+import 'package:kostara/ui/profil/view_models/profil_view_model.dart';
+import 'package:kostara/ui/profil/widgets/kostara_language_sheet.dart';
+import 'package:kostara/ui/profil/widgets/kostara_profile_sections.dart';
 
 class ProfilScreen extends StatefulWidget {
   final VoidCallback onBack;

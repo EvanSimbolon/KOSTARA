@@ -4,12 +4,12 @@ import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'package:belajar_dart/config/app_config.dart';
-import 'package:belajar_dart/config/app_locale.dart';
-import 'package:belajar_dart/data/services/auth_service.dart';
-import 'package:belajar_dart/routing/app_router.dart';
-import 'package:belajar_dart/routing/app_routes.dart';
-import 'package:belajar_dart/ui/core/themes/app_theme.dart';
+import 'package:kostara/config/app_config.dart';
+import 'package:kostara/config/app_locale.dart';
+import 'package:kostara/data/services/auth_service.dart';
+import 'package:kostara/routing/app_router.dart';
+import 'package:kostara/routing/app_routes.dart';
+import 'package:kostara/ui/core/themes/app_theme.dart';
 
 class KostaraApp extends StatefulWidget {
   const KostaraApp({super.key});

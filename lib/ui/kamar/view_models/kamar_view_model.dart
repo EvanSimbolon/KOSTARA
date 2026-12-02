@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'package:belajar_dart/data/services/kamar_service.dart';
-import 'package:belajar_dart/domain/models/supabase_kamar_model.dart';
+import 'package:kostara/data/services/kamar_service.dart';
+import 'package:kostara/domain/models/supabase_kamar_model.dart';
 
 class KamarViewModel extends ChangeNotifier {
   KamarViewModel({

@@ -2,12 +2,12 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
-import 'package:belajar_dart/config/app_locale.dart';
-import 'package:belajar_dart/data/services/image_picker_service.dart';
-import 'package:belajar_dart/data/services/token_session_service.dart';
-import 'package:belajar_dart/ui/core/themes/app_colors.dart';
-import 'package:belajar_dart/ui/core/ui/common_widgets.dart';
-import 'package:belajar_dart/ui/profil/view_models/profil_view_model.dart';
+import 'package:kostara/config/app_locale.dart';
+import 'package:kostara/data/services/image_picker_service.dart';
+import 'package:kostara/data/services/token_session_service.dart';
+import 'package:kostara/ui/core/themes/app_colors.dart';
+import 'package:kostara/ui/core/ui/common_widgets.dart';
+import 'package:kostara/ui/profil/view_models/profil_view_model.dart';
 
 // ---------- HALAMAN: UBAH PROFIL PENGHUNI ----------
 class UbahProfilScreen extends StatefulWidget {

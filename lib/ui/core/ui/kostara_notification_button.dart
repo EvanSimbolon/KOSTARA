@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'package:belajar_dart/ui/core/motion/kostara_motion.dart';
+import 'package:kostara/ui/core/motion/kostara_motion.dart';
 
 /// Tombol lonceng notifikasi bundar bersih (tanpa outline) dengan badge angka
 /// merah mengilap untuk Dashboard Penghuni dan Pemilik (Admin).

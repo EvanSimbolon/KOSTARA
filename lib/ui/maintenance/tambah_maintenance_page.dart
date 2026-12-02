@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import 'package:belajar_dart/ui/core/motion/kostara_motion.dart';
-import 'package:belajar_dart/ui/core/ui/kostara_form_kit.dart';
+import 'package:kostara/ui/core/motion/kostara_motion.dart';
+import 'package:kostara/ui/core/ui/kostara_form_kit.dart';
 
 import '../../data/services/maintenance_service.dart';
 import '../../domain/models/supabase_kamar_model.dart';

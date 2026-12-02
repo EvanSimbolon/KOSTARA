@@ -1,8 +1,8 @@
 import 'package:flutter/foundation.dart';
 
-import 'package:belajar_dart/data/services/supabase_service.dart';
-import 'package:belajar_dart/domain/models/penghuni.dart';
-import 'package:belajar_dart/utils/formatters.dart';
+import 'package:kostara/data/services/supabase_service.dart';
+import 'package:kostara/domain/models/penghuni.dart';
+import 'package:kostara/utils/formatters.dart';
 
 class PenghuniRepository {
   const PenghuniRepository();

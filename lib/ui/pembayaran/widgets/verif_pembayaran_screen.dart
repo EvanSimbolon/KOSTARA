@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:belajar_dart/domain/models/pembayaran.dart';
-import 'package:belajar_dart/ui/pembayaran/view_models/pembayaran_view_model.dart';
+import 'package:kostara/domain/models/pembayaran.dart';
+import 'package:kostara/ui/pembayaran/view_models/pembayaran_view_model.dart';
 
 // Class verif_pembayaran disesuaikan dengan rujukan di AppRouter (lowercase)
 class verif_pembayaran extends StatefulWidget {

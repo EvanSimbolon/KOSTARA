@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
-import 'package:belajar_dart/data/services/auth_service.dart';
-import 'package:belajar_dart/routing/app_routes.dart';
-import 'package:belajar_dart/ui/core/themes/app_colors.dart';
-import 'package:belajar_dart/ui/core/ui/common_widgets.dart';
+import 'package:kostara/data/services/auth_service.dart';
+import 'package:kostara/routing/app_routes.dart';
+import 'package:kostara/ui/core/themes/app_colors.dart';
+import 'package:kostara/ui/core/ui/common_widgets.dart';
 
 class ResetPasswordScreen extends StatefulWidget {
   const ResetPasswordScreen({super.key});

@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'package:belajar_dart/data/services/supabase_service.dart';
-import 'package:belajar_dart/routing/app_routes.dart';
-import 'package:belajar_dart/ui/core/motion/kostara_motion.dart';
-import 'package:belajar_dart/ui/core/ui/floating_bottom_nav.dart';
-import 'package:belajar_dart/ui/core/ui/kostara_notification_button.dart';
-import 'package:belajar_dart/utils/formatters.dart';
+import 'package:kostara/data/services/supabase_service.dart';
+import 'package:kostara/routing/app_routes.dart';
+import 'package:kostara/ui/core/motion/kostara_motion.dart';
+import 'package:kostara/ui/core/ui/floating_bottom_nav.dart';
+import 'package:kostara/ui/core/ui/kostara_notification_button.dart';
+import 'package:kostara/utils/formatters.dart';
 
 class _TenantNotifItem {
   final String title;

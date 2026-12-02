@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 
-import 'package:belajar_dart/data/repositories/riwayat_pembayaran_repository.dart';
-import 'package:belajar_dart/domain/models/riwayat_pembayaran.dart';
+import 'package:kostara/data/repositories/riwayat_pembayaran_repository.dart';
+import 'package:kostara/domain/models/riwayat_pembayaran.dart';
 
 class RiwayatPembayaranViewModel extends ChangeNotifier {
   RiwayatPembayaranViewModel({

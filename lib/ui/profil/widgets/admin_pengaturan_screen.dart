@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
-import 'package:belajar_dart/config/app_locale.dart';
-import 'package:belajar_dart/data/services/auth_service.dart';
-import 'package:belajar_dart/ui/core/ui/common_widgets.dart';
-import 'package:belajar_dart/ui/profil/widgets/kostara_language_sheet.dart';
-import 'package:belajar_dart/ui/profil/widgets/kostara_notification_settings_sheet.dart';
+import 'package:kostara/config/app_locale.dart';
+import 'package:kostara/data/services/auth_service.dart';
+import 'package:kostara/ui/core/ui/common_widgets.dart';
+import 'package:kostara/ui/profil/widgets/kostara_language_sheet.dart';
+import 'package:kostara/ui/profil/widgets/kostara_notification_settings_sheet.dart';
 
 class PengaturanPage extends StatelessWidget {
   const PengaturanPage({super.key});

@@ -1,6 +1,6 @@
 import 'package:intl/intl.dart';
 
-import 'package:belajar_dart/config/app_locale.dart';
+import 'package:kostara/config/app_locale.dart';
 
 class Formatters {
   Formatters._();

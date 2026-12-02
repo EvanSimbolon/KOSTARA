@@ -1,4 +1,4 @@
-import 'package:belajar_dart/domain/models/kamar.dart';
+import 'package:kostara/domain/models/kamar.dart';
 
 class KamarModel {
   const KamarModel({

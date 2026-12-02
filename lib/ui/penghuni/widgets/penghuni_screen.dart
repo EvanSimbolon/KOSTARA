@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:belajar_dart/domain/models/penghuni.dart';
-import 'package:belajar_dart/routing/app_routes.dart';
-import 'package:belajar_dart/ui/core/ui/kostara_confirm_dialog.dart';
-import 'package:belajar_dart/ui/penghuni/view_models/penghuni_view_model.dart';
+import 'package:kostara/domain/models/penghuni.dart';
+import 'package:kostara/routing/app_routes.dart';
+import 'package:kostara/ui/core/ui/kostara_confirm_dialog.dart';
+import 'package:kostara/ui/penghuni/view_models/penghuni_view_model.dart';
 
 class data_penghuni extends StatelessWidget {
   const data_penghuni({Key? key}) : super(key: key);

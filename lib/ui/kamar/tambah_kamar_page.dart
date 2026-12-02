@@ -3,12 +3,12 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
-import 'package:belajar_dart/data/services/fasilitas_kamar_service.dart';
-import 'package:belajar_dart/data/services/kamar_service.dart';
-import 'package:belajar_dart/domain/models/jenis_fasilitas_model.dart';
-import 'package:belajar_dart/domain/models/supabase_kamar_model.dart';
-import 'package:belajar_dart/ui/core/motion/kostara_motion.dart';
-import 'package:belajar_dart/ui/core/ui/kostara_form_kit.dart';
+import 'package:kostara/data/services/fasilitas_kamar_service.dart';
+import 'package:kostara/data/services/kamar_service.dart';
+import 'package:kostara/domain/models/jenis_fasilitas_model.dart';
+import 'package:kostara/domain/models/supabase_kamar_model.dart';
+import 'package:kostara/ui/core/motion/kostara_motion.dart';
+import 'package:kostara/ui/core/ui/kostara_form_kit.dart';
 
 class TambahKamarPage extends StatefulWidget {
   const TambahKamarPage({super.key});

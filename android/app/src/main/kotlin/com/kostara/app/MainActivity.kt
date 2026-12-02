@@ -1,4 +1,4 @@
-package com.example.belajar_dart
+package com.kostara.app
 
 import io.flutter.embedding.android.FlutterActivity
 

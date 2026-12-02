@@ -2,8 +2,8 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
-import 'package:belajar_dart/data/repositories/profil_repository.dart';
-import 'package:belajar_dart/domain/models/profil.dart';
+import 'package:kostara/data/repositories/profil_repository.dart';
+import 'package:kostara/domain/models/profil.dart';
 
 class ProfilViewModel extends ChangeNotifier {
   ProfilViewModel({ProfilRepository? repository})

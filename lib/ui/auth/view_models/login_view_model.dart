@@ -2,11 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
-import 'package:belajar_dart/data/repositories/auth_repository.dart';
-import 'package:belajar_dart/data/services/auth_service.dart';
-import 'package:belajar_dart/data/services/notification_service.dart';
-import 'package:belajar_dart/data/services/supabase_service.dart';
-import 'package:belajar_dart/data/services/token_session_service.dart';
+import 'package:kostara/data/repositories/auth_repository.dart';
+import 'package:kostara/data/services/auth_service.dart';
+import 'package:kostara/data/services/notification_service.dart';
+import 'package:kostara/data/services/supabase_service.dart';
+import 'package:kostara/data/services/token_session_service.dart';
 
 class LoginViewModel extends ChangeNotifier {
   LoginViewModel({AuthRepository repository = const AuthRepository()})

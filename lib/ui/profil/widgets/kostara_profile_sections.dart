@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'package:belajar_dart/ui/core/motion/kostara_motion.dart';
+import 'package:kostara/ui/core/motion/kostara_motion.dart';
 
 /// Palet & komponen halaman Profil minimalis-modern KOSTARA
 /// (header bersih di tengah, kartu identitas horizontal, dan section list berkelompok).

@@ -1,11 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:belajar_dart/data/services/notification_service.dart';
-import 'package:belajar_dart/routing/app_routes.dart';
-import 'package:belajar_dart/ui/core/motion/kostara_motion.dart';
-import 'package:belajar_dart/ui/core/ui/floating_bottom_nav.dart';
-import 'package:belajar_dart/ui/core/ui/kostara_notification_button.dart';
+import 'package:kostara/data/services/notification_service.dart';
+import 'package:kostara/routing/app_routes.dart';
+import 'package:kostara/ui/core/motion/kostara_motion.dart';
+import 'package:kostara/ui/core/ui/floating_bottom_nav.dart';
+import 'package:kostara/ui/core/ui/kostara_notification_button.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class DashboardAdminScreen extends StatefulWidget {

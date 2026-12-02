@@ -5,7 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'package:belajar_dart/ui/core/motion/kostara_motion.dart';
+import 'package:kostara/ui/core/motion/kostara_motion.dart';
 
 import '../../../data/services/maintenance_service.dart';
 import '../../../domain/models/supabase_maintenance_model.dart';

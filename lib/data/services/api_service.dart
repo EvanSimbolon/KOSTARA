@@ -1,4 +1,4 @@
-import 'package:belajar_dart/config/app_config.dart';
+import 'package:kostara/config/app_config.dart';
 
 class ApiService {
   const ApiService();

@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:belajar_dart/routing/app_routes.dart';
+import 'package:kostara/routing/app_routes.dart';
 
-import 'package:belajar_dart/data/services/kamar_service.dart';
-import 'package:belajar_dart/domain/models/supabase_kamar_model.dart';
-import 'package:belajar_dart/ui/core/ui/kostara_confirm_dialog.dart';
-import 'package:belajar_dart/ui/kamar/edit_kamar_page.dart';
-import 'package:belajar_dart/ui/kamar/tambah_kamar_page.dart';
-import 'package:belajar_dart/ui/kamar/view_models/kamar_view_model.dart';
+import 'package:kostara/data/services/kamar_service.dart';
+import 'package:kostara/domain/models/supabase_kamar_model.dart';
+import 'package:kostara/ui/core/ui/kostara_confirm_dialog.dart';
+import 'package:kostara/ui/kamar/edit_kamar_page.dart';
+import 'package:kostara/ui/kamar/tambah_kamar_page.dart';
+import 'package:kostara/ui/kamar/view_models/kamar_view_model.dart';
 
 class DataKamarPage extends StatefulWidget {
   const DataKamarPage({super.key});

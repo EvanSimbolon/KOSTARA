@@ -3,11 +3,11 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'package:belajar_dart/config/app.dart';
-import 'package:belajar_dart/config/app_config.dart';
-import 'package:belajar_dart/config/app_locale.dart';
-import 'package:belajar_dart/config/supabase_config.dart';
-import 'package:belajar_dart/ui/pembayaran/view_models/pembayaran_view_model.dart';
+import 'package:kostara/config/app.dart';
+import 'package:kostara/config/app_config.dart';
+import 'package:kostara/config/app_locale.dart';
+import 'package:kostara/config/supabase_config.dart';
+import 'package:kostara/ui/pembayaran/view_models/pembayaran_view_model.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();

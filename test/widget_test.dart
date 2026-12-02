@@ -2,23 +2,23 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:belajar_dart/config/app.dart';
-import 'package:belajar_dart/config/app_locale.dart';
-import 'package:belajar_dart/data/services/notification_service.dart';
-import 'package:belajar_dart/data/services/token_session_service.dart';
-import 'package:belajar_dart/domain/models/riwayat_pembayaran.dart';
-import 'package:belajar_dart/routing/app_routes.dart';
-import 'package:belajar_dart/ui/auth/widgets/login_screen.dart';
-import 'package:belajar_dart/ui/core/motion/kostara_motion.dart';
-import 'package:belajar_dart/ui/core/ui/floating_bottom_nav.dart';
-import 'package:belajar_dart/ui/core/ui/kostara_confirm_dialog.dart';
-import 'package:belajar_dart/ui/core/ui/kostara_profile_photo_viewer.dart';
-import 'package:belajar_dart/ui/kalender/widgets/kalender_screen.dart';
-import 'package:belajar_dart/ui/profil/widgets/kostara_language_sheet.dart';
-import 'package:belajar_dart/ui/profil/widgets/kostara_notification_settings_sheet.dart';
-import 'package:belajar_dart/ui/profil/widgets/pengaturan_screen.dart';
-import 'package:belajar_dart/ui/profil/widgets/ubah_profil_screen.dart';
-import 'package:belajar_dart/utils/formatters.dart';
+import 'package:kostara/config/app.dart';
+import 'package:kostara/config/app_locale.dart';
+import 'package:kostara/data/services/notification_service.dart';
+import 'package:kostara/data/services/token_session_service.dart';
+import 'package:kostara/domain/models/riwayat_pembayaran.dart';
+import 'package:kostara/routing/app_routes.dart';
+import 'package:kostara/ui/auth/widgets/login_screen.dart';
+import 'package:kostara/ui/core/motion/kostara_motion.dart';
+import 'package:kostara/ui/core/ui/floating_bottom_nav.dart';
+import 'package:kostara/ui/core/ui/kostara_confirm_dialog.dart';
+import 'package:kostara/ui/core/ui/kostara_profile_photo_viewer.dart';
+import 'package:kostara/ui/kalender/widgets/kalender_screen.dart';
+import 'package:kostara/ui/profil/widgets/kostara_language_sheet.dart';
+import 'package:kostara/ui/profil/widgets/kostara_notification_settings_sheet.dart';
+import 'package:kostara/ui/profil/widgets/pengaturan_screen.dart';
+import 'package:kostara/ui/profil/widgets/ubah_profil_screen.dart';
+import 'package:kostara/utils/formatters.dart';
 
 void main() {
   testWidgets('Landing screen renders', (WidgetTester tester) async {

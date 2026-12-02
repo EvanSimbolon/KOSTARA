@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import 'package:belajar_dart/data/services/fasilitas_kamar_service.dart';
-import 'package:belajar_dart/domain/models/jenis_fasilitas_model.dart';
-import 'package:belajar_dart/ui/core/motion/kostara_motion.dart';
+import 'package:kostara/data/services/fasilitas_kamar_service.dart';
+import 'package:kostara/domain/models/jenis_fasilitas_model.dart';
+import 'package:kostara/ui/core/motion/kostara_motion.dart';
 
 /// Palet & komponen form modern-minimalis seragam untuk seluruh form KOSTARA.
 class KostaraFormColors {

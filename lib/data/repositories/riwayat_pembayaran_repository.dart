@@ -1,6 +1,6 @@
-import 'package:belajar_dart/data/services/supabase_service.dart';
-import 'package:belajar_dart/domain/models/riwayat_pembayaran.dart';
-import 'package:belajar_dart/utils/formatters.dart';
+import 'package:kostara/data/services/supabase_service.dart';
+import 'package:kostara/domain/models/riwayat_pembayaran.dart';
+import 'package:kostara/utils/formatters.dart';
 
 class RiwayatPembayaranRepository {
   const RiwayatPembayaranRepository();

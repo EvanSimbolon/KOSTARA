@@ -4,9 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'package:belajar_dart/ui/core/themes/app_colors.dart';
-import 'package:belajar_dart/ui/core/ui/common_widgets.dart';
-import 'package:belajar_dart/utils/formatters.dart';
+import 'package:kostara/ui/core/themes/app_colors.dart';
+import 'package:kostara/ui/core/ui/common_widgets.dart';
+import 'package:kostara/utils/formatters.dart';
 
 // ---------- HALAMAN: BUKTI PEMBAYARAN ----------
 class BuktiPembayaranScreen extends StatefulWidget {

@@ -2,9 +2,9 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
-import 'package:belajar_dart/config/app_locale.dart';
-import 'package:belajar_dart/data/services/image_picker_service.dart';
-import 'package:belajar_dart/ui/profil/view_models/profil_view_model.dart';
+import 'package:kostara/config/app_locale.dart';
+import 'package:kostara/data/services/image_picker_service.dart';
+import 'package:kostara/ui/profil/view_models/profil_view_model.dart';
 
 class UbahProfilPage extends StatefulWidget {
   const UbahProfilPage({super.key});

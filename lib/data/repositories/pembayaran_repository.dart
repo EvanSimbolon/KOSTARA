@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:belajar_dart/domain/models/pembayaran.dart';
+import 'package:kostara/domain/models/pembayaran.dart';
 
 class PembayaranRepository {
   final SupabaseClient _supabase;

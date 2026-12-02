@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
-import 'package:belajar_dart/config/app_locale.dart';
-import 'package:belajar_dart/data/services/notification_service.dart';
-import 'package:belajar_dart/ui/core/motion/kostara_motion.dart';
-import 'package:belajar_dart/ui/profil/widgets/kostara_profile_sections.dart';
+import 'package:kostara/config/app_locale.dart';
+import 'package:kostara/data/services/notification_service.dart';
+import 'package:kostara/ui/core/motion/kostara_motion.dart';
+import 'package:kostara/ui/profil/widgets/kostara_profile_sections.dart';
 
 // ---------- HALAMAN: PENGATURAN PENGHUNI (FOKUS NOTIFIKASI) ----------
 class PengaturanScreen extends StatefulWidget {

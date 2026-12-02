@@ -1,9 +1,9 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'package:belajar_dart/data/repositories/profil_repository.dart';
-import 'package:belajar_dart/data/services/notification_service.dart';
-import 'package:belajar_dart/data/services/supabase_service.dart';
-import 'package:belajar_dart/data/services/token_session_service.dart';
+import 'package:kostara/data/repositories/profil_repository.dart';
+import 'package:kostara/data/services/notification_service.dart';
+import 'package:kostara/data/services/supabase_service.dart';
+import 'package:kostara/data/services/token_session_service.dart';
 
 class AuthResult {
   const AuthResult({required this.user, required this.role});

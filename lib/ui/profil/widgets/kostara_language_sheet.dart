@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import 'package:belajar_dart/config/app_locale.dart';
-import 'package:belajar_dart/ui/core/motion/kostara_motion.dart';
-import 'package:belajar_dart/ui/profil/widgets/kostara_profile_sections.dart';
+import 'package:kostara/config/app_locale.dart';
+import 'package:kostara/ui/core/motion/kostara_motion.dart';
+import 'package:kostara/ui/profil/widgets/kostara_profile_sections.dart';
 
 /// Membuka bottom sheet pemilih bahasa nyata (Indonesia ↔ English) yang
 /// langsung menyimpan preferensi dan mengubah teks aplikasi secara real-time.

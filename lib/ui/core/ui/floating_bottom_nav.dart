@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import 'package:belajar_dart/ui/core/motion/kostara_motion.dart';
-import 'package:belajar_dart/ui/core/themes/app_theme.dart';
+import 'package:kostara/ui/core/motion/kostara_motion.dart';
+import 'package:kostara/ui/core/themes/app_theme.dart';
 
 class FloatingNavItem {
   const FloatingNavItem({

@@ -3,9 +3,9 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:belajar_dart/ui/core/motion/kostara_motion.dart';
-import 'package:belajar_dart/ui/core/themes/app_colors.dart';
-import 'package:belajar_dart/ui/core/ui/common_widgets.dart';
+import 'package:kostara/ui/core/motion/kostara_motion.dart';
+import 'package:kostara/ui/core/themes/app_colors.dart';
+import 'package:kostara/ui/core/ui/common_widgets.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 // ---------- HALAMAN: DAFTAR & RIWAYAT KELUHAN PENGHUNI ----------

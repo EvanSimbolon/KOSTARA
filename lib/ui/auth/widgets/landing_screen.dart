@@ -2,12 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import 'package:belajar_dart/config/app_locale.dart';
-import 'package:belajar_dart/data/repositories/auth_repository.dart';
-import 'package:belajar_dart/data/services/notification_service.dart';
-import 'package:belajar_dart/data/services/supabase_service.dart';
-import 'package:belajar_dart/routing/app_routes.dart';
-import 'package:belajar_dart/ui/core/themes/app_theme.dart';
+import 'package:kostara/config/app_locale.dart';
+import 'package:kostara/data/repositories/auth_repository.dart';
+import 'package:kostara/data/services/notification_service.dart';
+import 'package:kostara/data/services/supabase_service.dart';
+import 'package:kostara/routing/app_routes.dart';
+import 'package:kostara/ui/core/themes/app_theme.dart';
 
 import 'login_screen.dart';
 

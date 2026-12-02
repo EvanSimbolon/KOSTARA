@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import 'package:belajar_dart/config/app_locale.dart';
 import 'package:belajar_dart/data/services/image_picker_service.dart';
 import 'package:belajar_dart/ui/profil/view_models/profil_view_model.dart';
 
@@ -25,6 +26,7 @@ class _UbahProfilPageState extends State<UbahProfilPage> {
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   final ProfilViewModel _viewModel = ProfilViewModel();
   final ImagePickerService _imagePicker = ImagePickerService();
+  final KostaraLocaleService _locale = KostaraLocaleService.instance;
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _phoneController = TextEditingController();
@@ -36,7 +38,12 @@ class _UbahProfilPageState extends State<UbahProfilPage> {
   @override
   void initState() {
     super.initState();
+    _locale.addListener(_onLocaleChanged);
     _muatProfil();
+  }
+
+  void _onLocaleChanged() {
+    if (mounted) setState(() {});
   }
 
   Future<void> _muatProfil() async {
@@ -59,6 +66,7 @@ class _UbahProfilPageState extends State<UbahProfilPage> {
 
   @override
   void dispose() {
+    _locale.removeListener(_onLocaleChanged);
     _nameController.dispose();
     _emailController.dispose();
     _phoneController.dispose();
@@ -69,6 +77,7 @@ class _UbahProfilPageState extends State<UbahProfilPage> {
 
   @override
   Widget build(BuildContext context) {
+    final tr = _locale.tr;
     return Scaffold(
       backgroundColor: _background,
       body: Center(
@@ -99,15 +108,15 @@ class _UbahProfilPageState extends State<UbahProfilPage> {
                     ),
                   ),
                 ),
-                const Positioned(
+                Positioned(
                   left: 57,
                   top: 46,
                   child: SizedBox(
                     width: 250,
                     height: 31,
                     child: Text(
-                      'Ubah Profil',
-                      style: TextStyle(
+                      tr('Ubah Profil', 'Edit Profile'),
+                      style: const TextStyle(
                         color: _primaryText,
                         fontSize: 20,
                         fontFamily: 'Inter',
@@ -175,12 +184,15 @@ class _UbahProfilPageState extends State<UbahProfilPage> {
                           ),
                           const SizedBox(height: 16),
                           _buildField(
-                            label: 'Nama Lengkap',
-                            hint: 'Masukkan nama lengkap',
+                            label: tr('Nama Lengkap', 'Full Name'),
+                            hint: tr('Masukkan nama lengkap', 'Enter full name'),
                             controller: _nameController,
                             validator: (value) {
                               if (value == null || value.trim().isEmpty) {
-                                return 'Nama tidak boleh kosong';
+                                return tr(
+                                  'Nama tidak boleh kosong',
+                                  'Name cannot be empty',
+                                );
                               }
                               return null;
                             },
@@ -188,35 +200,41 @@ class _UbahProfilPageState extends State<UbahProfilPage> {
                           const SizedBox(height: 16),
                           _buildField(
                             label: 'Email',
-                            hint: 'Masukkan email',
+                            hint: tr('Masukkan email', 'Enter email'),
                             controller: _emailController,
                             keyboardType: TextInputType.emailAddress,
                             readOnly: true,
                             validator: (value) {
                               final email = value?.trim() ?? '';
                               if (email.isEmpty || !email.contains('@')) {
-                                return 'Email tidak valid';
+                                return tr('Email tidak valid', 'Invalid email');
                               }
                               return null;
                             },
                           ),
                           const SizedBox(height: 16),
                           _buildField(
-                            label: 'No. Telepon',
-                            hint: 'Masukkan nomor telepon',
+                            label: tr('No. Telepon', 'Phone Number'),
+                            hint: tr(
+                              'Masukkan nomor telepon',
+                              'Enter phone number',
+                            ),
                             controller: _phoneController,
                             keyboardType: TextInputType.phone,
                             validator: (value) {
                               if (value == null || value.trim().isEmpty) {
-                                return 'No. telepon tidak boleh kosong';
+                                return tr(
+                                  'No. telepon tidak boleh kosong',
+                                  'Phone number cannot be empty',
+                                );
                               }
                               return null;
                             },
                           ),
                           const SizedBox(height: 16),
                           _buildField(
-                            label: 'Alamat',
-                            hint: 'Masukkan alamat',
+                            label: tr('Alamat', 'Address'),
+                            hint: tr('Masukkan alamat', 'Enter address'),
                             controller: _addressController,
                             maxLines: 3,
                           ),
@@ -243,9 +261,9 @@ class _UbahProfilPageState extends State<UbahProfilPage> {
                                         color: Colors.white,
                                       ),
                                     )
-                                  : const Text(
-                                      'Simpan Perubahan',
-                                      style: TextStyle(
+                                  : Text(
+                                      tr('Simpan Perubahan', 'Save Changes'),
+                                      style: const TextStyle(
                                         fontSize: 14,
                                         fontFamily: 'Inter',
                                         fontWeight: FontWeight.w700,

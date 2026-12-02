@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
 
+import 'package:belajar_dart/config/app_locale.dart';
 import 'package:belajar_dart/data/services/notification_service.dart';
-import 'package:belajar_dart/data/services/token_session_service.dart';
-import 'package:belajar_dart/ui/core/themes/app_colors.dart';
-import 'package:belajar_dart/ui/core/ui/common_widgets.dart';
-import 'package:belajar_dart/ui/profil/view_models/profil_view_model.dart';
+import 'package:belajar_dart/ui/core/motion/kostara_motion.dart';
+import 'package:belajar_dart/ui/profil/widgets/kostara_profile_sections.dart';
 
-// ---------- HALAMAN: PENGATURAN ----------
+// ---------- HALAMAN: PENGATURAN PENGHUNI (FOKUS NOTIFIKASI) ----------
 class PengaturanScreen extends StatefulWidget {
   final VoidCallback onBack;
   const PengaturanScreen({super.key, required this.onBack});
@@ -16,379 +15,366 @@ class PengaturanScreen extends StatefulWidget {
 }
 
 class _PengaturanScreenState extends State<PengaturanScreen> {
-  final ProfilViewModel _viewModel = ProfilViewModel();
   final NotificationService _notificationService = NotificationService();
+  final KostaraLocaleService _locale = KostaraLocaleService.instance;
+
   NotificationPreferences _notifPrefs = const NotificationPreferences();
-  bool _mengirimUji = false;
-  bool _infoTerlihat = false;
-  bool _memuatInfo = true;
-  String? _token;
+  bool _loading = true;
+  bool _osPermissionGranted = true;
+  int _pendingCount = 0;
 
   @override
   void initState() {
     super.initState();
-    _viewModel.addListener(_onProfilChanged);
-    _muatInfo();
+    _locale.addListener(_onLocaleChanged);
+    _muatNotifikasi();
   }
 
-  void _onProfilChanged() {
+  void _onLocaleChanged() {
     if (mounted) setState(() {});
   }
 
-  Future<void> _muatInfo() async {
+  @override
+  void dispose() {
+    _locale.removeListener(_onLocaleChanged);
+    super.dispose();
+  }
+
+  Future<void> _muatNotifikasi() async {
     try {
-      await _viewModel.load();
-      final token = await TokenSessionService().baca();
-      final notifPrefs = await _notificationService.getPreferences(
+      final prefs = await _notificationService.getPreferences(
         forceReload: true,
       );
+      final izin = await _notificationService.cekIzinNotifikasi();
+      final pending = await _notificationService.jumlahNotifikasiTerjadwal();
       if (!mounted) return;
       setState(() {
-        _token = token;
-        _notifPrefs = notifPrefs;
-        _memuatInfo = false;
+        _notifPrefs = prefs;
+        _osPermissionGranted = izin;
+        _pendingCount = pending;
+        _loading = false;
       });
     } catch (_) {
       if (!mounted) return;
-      setState(() => _memuatInfo = false);
+      setState(() => _loading = false);
     }
   }
 
   Future<void> _simpanNotifPrefs(NotificationPreferences next) async {
     setState(() => _notifPrefs = next);
     await _notificationService.updatePreferences(next);
+    final izin = await _notificationService.cekIzinNotifikasi();
+    final pending = await _notificationService.jumlahNotifikasiTerjadwal();
+    if (!mounted) return;
+    setState(() {
+      _osPermissionGranted = izin;
+      _pendingCount = pending;
+    });
   }
 
-  Future<void> _kirimNotifikasiUji() async {
-    setState(() => _mengirimUji = true);
-    final hasil = await _notificationService.kirimNotifikasiUji(isAdmin: false);
+  Future<void> _mintaIzinOs() async {
+    final granted = await _notificationService.mintaIzinNotifikasi();
     if (!mounted) return;
-    setState(() => _mengirimUji = false);
-
-    final pesan = switch (hasil) {
-      TestNotificationResult.terkirim =>
-        'Notifikasi uji terkirim ke perangkat Anda.',
-      TestNotificationResult.nonaktifDiAplikasi =>
-        'Aktifkan sakelar notifikasi terlebih dahulu.',
-      TestNotificationResult.izinPerangkatDitolak =>
-        'Izin notifikasi perangkat ditolak. Aktifkan di Pengaturan sistem.',
-      TestNotificationResult.gagal => 'Gagal mengirim notifikasi uji.',
-    };
-    showSnack(context, pesan);
+    setState(() => _osPermissionGranted = granted);
   }
 
   @override
-  void dispose() {
-    _viewModel.removeListener(_onProfilChanged);
-    _viewModel.dispose();
-    super.dispose();
+  Widget build(BuildContext context) {
+    final tr = _locale.tr;
+
+    return Column(
+      children: [
+        KostaraProfileHeader(
+          title: tr('Pengaturan', 'Settings'),
+          onBack: widget.onBack,
+        ),
+        Expanded(
+          child: _loading
+              ? const Center(
+                  child: CircularProgressIndicator(
+                    color: KostaraProfileColors.brandBrown,
+                  ),
+                )
+              : SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 6, 20, 28),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _buildPermissionBanner(tr),
+                      const SizedBox(height: 16),
+                      _buildCard(
+                        children: [
+                          _buildSwitchTile(
+                            icon: Icons.notifications_active_outlined,
+                            title: tr(
+                              'Aktifkan Notifikasi',
+                              'Enable Notifications',
+                            ),
+                            subtitle: _notifPrefs.aktif
+                                ? tr(
+                                    'Pemberitahuan real-time & pengingat aktif',
+                                    'Real-time alerts & reminders active',
+                                  )
+                                : tr(
+                                    'Semua notifikasi lokal dijeda',
+                                    'All local notifications paused',
+                                  ),
+                            value: _notifPrefs.aktif,
+                            onChanged: (v) => _simpanNotifPrefs(
+                              _notifPrefs.copyWith(aktif: v),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 18),
+                      Padding(
+                        padding: const EdgeInsets.only(left: 4, bottom: 8),
+                        child: Text(
+                          tr('Kategori Pemberitahuan', 'Alert Categories'),
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                            color: KostaraProfileColors.mutedText,
+                          ),
+                        ),
+                      ),
+                      AnimatedOpacity(
+                        opacity: _notifPrefs.aktif ? 1.0 : 0.48,
+                        duration: KostaraMotion.resolveDuration(
+                          context,
+                          const Duration(milliseconds: 160),
+                        ),
+                        child: _buildCard(
+                          children: [
+                            _buildSwitchTile(
+                              icon: Icons.receipt_long_outlined,
+                              title: tr(
+                                'Pembayaran & Tagihan',
+                                'Payments & Billing',
+                              ),
+                              subtitle: tr(
+                                'Pengingat jatuh tempo & status bayar',
+                                'Due date reminders & payment status',
+                              ),
+                              value: _notifPrefs.pembayaran,
+                              enabled: _notifPrefs.aktif,
+                              onChanged: (v) => _simpanNotifPrefs(
+                                _notifPrefs.copyWith(pembayaran: v),
+                              ),
+                            ),
+                            const Divider(
+                              height: 1,
+                              thickness: 0.8,
+                              indent: 16,
+                              endIndent: 16,
+                              color: KostaraProfileColors.divider,
+                            ),
+                            _buildSwitchTile(
+                              icon: Icons.chat_bubble_outline_rounded,
+                              title: tr(
+                                'Keluhan & Kerusakan',
+                                'Complaints & Issues',
+                              ),
+                              subtitle: tr(
+                                'Pembaruan status keluhan Anda',
+                                'Updates on your submitted issues',
+                              ),
+                              value: _notifPrefs.keluhan,
+                              enabled: _notifPrefs.aktif,
+                              onChanged: (v) => _simpanNotifPrefs(
+                                _notifPrefs.copyWith(keluhan: v),
+                              ),
+                            ),
+                            const Divider(
+                              height: 1,
+                              thickness: 0.8,
+                              indent: 16,
+                              endIndent: 16,
+                              color: KostaraProfileColors.divider,
+                            ),
+                            _buildSwitchTile(
+                              icon: Icons.handyman_outlined,
+                              title: tr(
+                                'Maintenance & Info',
+                                'Maintenance & Updates',
+                              ),
+                              subtitle: tr(
+                                'Jadwal perawatan & pengumuman kos',
+                                'Maintenance schedule & house news',
+                              ),
+                              value: _notifPrefs.pemeliharaan,
+                              enabled: _notifPrefs.aktif,
+                              onChanged: (v) => _simpanNotifPrefs(
+                                _notifPrefs.copyWith(pemeliharaan: v),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+        ),
+      ],
+    );
   }
 
-  Widget switchRow(
-    String label,
-    String sub,
-    bool value,
-    ValueChanged<bool> on,
-  ) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+  Widget _buildPermissionBanner(String Function(String, String) tr) {
+    final ok = _osPermissionGranted;
+    final accent = ok ? const Color(0xFF1F7A45) : KostaraProfileColors.danger;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: KostaraProfileColors.cardSurface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: KostaraProfileColors.cardBorder,
+          width: 0.9,
+        ),
+      ),
       child: Row(
         children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: accent.withValues(alpha: 0.12),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              ok
+                  ? Icons.verified_user_outlined
+                  : Icons.notifications_off_outlined,
+              size: 18,
+              color: accent,
+            ),
+          ),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(label, style: labelStyle),
-                Text(sub, style: const TextStyle(fontSize: 10)),
+                Text(
+                  ok
+                      ? tr('Izin Perangkat: Aktif', 'Device Permission: Active')
+                      : tr(
+                          'Izin Perangkat: Belum Aktif',
+                          'Device Permission: Inactive',
+                        ),
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: accent,
+                  ),
+                ),
+                const SizedBox(height: 1),
+                Text(
+                  tr(
+                    '$_pendingCount pengingat terjadwal di perangkat',
+                    '$_pendingCount scheduled reminders on device',
+                  ),
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    color: KostaraProfileColors.mutedText,
+                  ),
+                ),
               ],
             ),
           ),
-          Switch(
-            value: value,
-            onChanged: on,
-            activeThumbColor: orange,
-            activeTrackColor: orange.withValues(alpha: 0.5),
-          ),
+          if (!ok)
+            TextButton(
+              onPressed: _mintaIzinOs,
+              style: TextButton.styleFrom(
+                foregroundColor: KostaraProfileColors.brandBrown,
+              ),
+              child: Text(
+                tr('Izinkan', 'Allow'),
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
         ],
       ),
     );
   }
 
-  Widget menuRow(IconData icon, String label, VoidCallback onTap) => InkWell(
-    onTap: onTap,
-    child: Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
+  Widget _buildCard({required List<Widget> children}) {
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: KostaraProfileColors.cardSurface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: KostaraProfileColors.cardBorder,
+          width: 0.9,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: children,
+      ),
+    );
+  }
+
+  Widget _buildSwitchTile({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required bool value,
+    required ValueChanged<bool> onChanged,
+    bool enabled = true,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
       child: Row(
         children: [
-          Icon(icon, size: 16),
+          Icon(
+            icon,
+            size: 20,
+            color: KostaraProfileColors.primaryText,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: KostaraProfileColors.primaryText,
+                  ),
+                ),
+                const SizedBox(height: 1),
+                Text(
+                  subtitle,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    color: KostaraProfileColors.mutedText,
+                  ),
+                ),
+              ],
+            ),
+          ),
           const SizedBox(width: 8),
-          Text(label, style: labelStyle),
-          const Spacer(),
-          const Icon(Icons.chevron_right, size: 18),
-        ],
-      ),
-    ),
-  );
-
-  Widget _infoRow(String label, String value) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 5),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SizedBox(
-          width: 76,
-          child: Text(
-            label,
-            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
-          ),
-        ),
-        Expanded(
-          child: Text(
-            value,
-            textAlign: TextAlign.right,
-            style: const TextStyle(fontSize: 11),
-          ),
-        ),
-      ],
-    ),
-  );
-
-  String _maskNomor(String nilai) {
-    final digits = nilai.replaceAll(RegExp(r'[^0-9]'), '');
-    if (digits.isEmpty) return nilai;
-    if (digits.length <= 2) return digits;
-    return '${'*' * (digits.length - 2)}${digits.substring(digits.length - 2)}';
-  }
-
-  String _maskEmail(String email) {
-    final at = email.indexOf('@');
-    if (at <= 0) return '********';
-    final local = email.substring(0, at);
-    final domain = email.substring(at);
-    final awal = local.length <= 2
-        ? local.substring(0, 1)
-        : local.substring(0, 2);
-    return '$awal******$domain';
-  }
-
-  String _maskToken(String? token) {
-    if (token == null || token.isEmpty) return 'Belum tersimpan';
-    return '••••••';
-  }
-
-  bool _cocokEmpatDigitTerakhir(String masukan) {
-    final telp = _viewModel.profil.telp.replaceAll(RegExp(r'[^0-9]'), '');
-    final input = masukan.replaceAll(RegExp(r'[^0-9]'), '');
-    if (telp.length < 4 || input.length != 4) return false;
-    return telp.endsWith(input);
-  }
-
-  Future<void> _toggleInfo() async {
-    if (_infoTerlihat) {
-      setState(() => _infoTerlihat = false);
-      return;
-    }
-
-    final digitsTelp = _viewModel.profil.telp.replaceAll(RegExp(r'[^0-9]'), '');
-    if (digitsTelp.length < 4) {
-      showSnack(
-        context,
-        'Nomor HP belum terdaftar atau kurang dari 4 digit. '
-        'Silakan lengkapi di Ubah Profil.',
-      );
-      return;
-    }
-
-    final cocok = await showDialog<bool>(
-      context: context,
-      builder: (_) => _DialogVerifikasiHp(
-        onVerify: _cocokEmpatDigitTerakhir,
-      ),
-    );
-
-    if (!mounted) return;
-    if (cocok == true) {
-      setState(() => _infoTerlihat = true);
-    } else if (cocok == false) {
-      showSnack(context, '4 digit terakhir nomor HP tidak cocok');
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final profil = _viewModel.profil;
-    final nomor = _infoTerlihat ? profil.telp : _maskNomor(profil.telp);
-    final email = _infoTerlihat ? profil.email : _maskEmail(profil.email);
-    final token = _infoTerlihat
-        ? (_token ?? 'Belum tersimpan')
-        : _maskToken(_token);
-
-    return SingleChildScrollView(
-      child: Column(
-        children: [
-          PageHeader('Pengaturan', onBack: widget.onBack),
-          SectionCard(
-            children: [
-              Row(
-                children: [
-                  const Text(
-                    'Informasi Akun',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
-                  ),
-                  const Spacer(),
-                  IconButton(
-                    tooltip: _infoTerlihat ? 'Sembunyikan' : 'Tampilkan',
-                    onPressed: _memuatInfo ? null : _toggleInfo,
-                    icon: Icon(
-                      _infoTerlihat ? Icons.visibility_off : Icons.visibility,
-                      size: 18,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              _infoRow('No. HP', nomor),
-              _infoRow('Email', email),
-              _infoRow('Token', token),
-              if (_memuatInfo)
-                const Padding(
-                  padding: EdgeInsets.only(top: 8),
-                  child: LinearProgressIndicator(),
-                ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          SectionCard(
-            children: [
-              const Text(
-                'Notifikasi',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 6),
-              switchRow(
-                'Aktifkan Notifikasi',
-                'Pemberitahuan real-time & pengingat lokal',
-                _notifPrefs.aktif,
-                (v) => _simpanNotifPrefs(_notifPrefs.copyWith(aktif: v)),
-              ),
-              switchRow(
-                'Pembayaran',
-                'Pengingat tagihan & status bayar',
-                _notifPrefs.pembayaran,
-                (v) => _simpanNotifPrefs(_notifPrefs.copyWith(pembayaran: v)),
-              ),
-              switchRow(
-                'Keluhan',
-                'Update status keluhan',
-                _notifPrefs.keluhan,
-                (v) => _simpanNotifPrefs(_notifPrefs.copyWith(keluhan: v)),
-              ),
-              switchRow(
-                'Maintenance & Info',
-                'Jadwal perawatan & pengumuman kos',
-                _notifPrefs.pemeliharaan,
-                (v) => _simpanNotifPrefs(_notifPrefs.copyWith(pemeliharaan: v)),
-              ),
-              const SizedBox(height: 8),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  onPressed:
-                      (_mengirimUji || !_notifPrefs.aktif)
-                      ? null
-                      : _kirimNotifikasiUji,
-                  icon: const Icon(Icons.notifications_active_outlined, size: 17),
-                  label: Text(
-                    _mengirimUji ? 'Mengirim...' : 'Kirim Notifikasi Uji',
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          SectionCard(
-            children: [
-              const Text(
-                'Akun',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
-              ),
-              const Divider(height: 1, color: borderCream),
-              menuRow(Icons.info_outline, 'Tentang Aplikasi', () {
-                showAboutDialog(
-                  context: context,
-                  applicationName: 'Kostara',
-                  applicationVersion: '1.0.0',
-                );
-              }),
-            ],
+          Switch.adaptive(
+            value: value,
+            onChanged: enabled ? onChanged : null,
+            activeTrackColor: KostaraProfileColors.brandBrown,
+            activeThumbColor: Colors.white,
           ),
         ],
       ),
-    );
-  }
-}
-
-class _DialogVerifikasiHp extends StatefulWidget {
-  final bool Function(String) onVerify;
-
-  const _DialogVerifikasiHp({required this.onVerify});
-
-  @override
-  State<_DialogVerifikasiHp> createState() => _DialogVerifikasiHpState();
-}
-
-class _DialogVerifikasiHpState extends State<_DialogVerifikasiHp> {
-  final TextEditingController _controller = TextEditingController();
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _kirim() {
-    Navigator.of(context).pop(widget.onVerify(_controller.text));
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      backgroundColor: cardCream,
-      title: const Text('Verifikasi Nomor HP'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Text(
-            'Masukkan 4 digit terakhir nomor HP untuk menampilkan '
-            'informasi akun.',
-            style: TextStyle(fontSize: 12),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _controller,
-            keyboardType: TextInputType.number,
-            textInputAction: TextInputAction.done,
-            maxLength: 4,
-            obscureText: true,
-            onSubmitted: (_) => _kirim(),
-            decoration: fieldDecoration(hint: '4 digit terakhir'),
-          ),
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Batal'),
-        ),
-        ElevatedButton(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: orange,
-            foregroundColor: Colors.white,
-          ),
-          onPressed: _kirim,
-          child: const Text('Tampilkan'),
-        ),
-      ],
     );
   }
 }

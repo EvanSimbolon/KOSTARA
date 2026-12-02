@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:belajar_dart/config/app_locale.dart';
 import 'package:belajar_dart/data/services/auth_service.dart';
 import 'package:belajar_dart/data/services/notification_service.dart';
 import 'package:belajar_dart/routing/app_routes.dart';
@@ -8,6 +9,7 @@ import 'package:belajar_dart/ui/core/ui/kostara_confirm_dialog.dart';
 import 'package:belajar_dart/ui/core/ui/kostara_profile_photo_viewer.dart';
 import 'package:belajar_dart/ui/profil/view_models/profil_view_model.dart';
 import 'package:belajar_dart/ui/profil/widgets/admin_pengaturan_screen.dart';
+import 'package:belajar_dart/ui/profil/widgets/kostara_language_sheet.dart';
 import 'package:belajar_dart/ui/profil/widgets/kostara_notification_settings_sheet.dart';
 import 'package:belajar_dart/ui/profil/widgets/kostara_profile_sections.dart';
 
@@ -20,20 +22,32 @@ class ProfilPage extends StatefulWidget {
 
 class _ProfilPageState extends State<ProfilPage> {
   final ProfilViewModel _viewModel = ProfilViewModel();
+  final KostaraLocaleService _locale = KostaraLocaleService.instance;
+  final NotificationService _notificationService = NotificationService();
   bool _notifAktif = true;
 
   @override
   void initState() {
     super.initState();
+    _notifAktif = _notificationService.currentPreferences.aktif;
     _viewModel.addListener(_onChanged);
+    _locale.addListener(_onChanged);
+    _notificationService.preferencesListenable.addListener(_onNotifPrefsChanged);
     _viewModel.load();
     _muatStatusNotifikasi();
   }
 
   Future<void> _muatStatusNotifikasi() async {
-    final prefs = await NotificationService().getPreferences();
+    final prefs = await _notificationService.getPreferences();
     if (!mounted) return;
     setState(() => _notifAktif = prefs.aktif);
+  }
+
+  void _onNotifPrefsChanged() {
+    if (!mounted) return;
+    setState(() {
+      _notifAktif = _notificationService.preferencesListenable.value.aktif;
+    });
   }
 
   Future<void> _bukaPengaturanNotifikasi() async {
@@ -56,6 +70,10 @@ class _ProfilPageState extends State<ProfilPage> {
   @override
   void dispose() {
     _viewModel.removeListener(_onChanged);
+    _locale.removeListener(_onChanged);
+    _notificationService.preferencesListenable.removeListener(
+      _onNotifPrefsChanged,
+    );
     _viewModel.dispose();
     super.dispose();
   }
@@ -86,6 +104,7 @@ class _ProfilPageState extends State<ProfilPage> {
 
   @override
   Widget build(BuildContext context) {
+    final tr = _locale.tr;
     final profil = _viewModel.profil;
     final fotoUrl = profil.fotoUrl?.trim();
     final alamat = (profil.alamat == null || profil.alamat!.trim().isEmpty)
@@ -99,11 +118,14 @@ class _ProfilPageState extends State<ProfilPage> {
         bottom: false,
         child: Column(
           children: [
-            const KostaraProfileHeader(title: 'Profil'),
+            KostaraProfileHeader(title: tr('Profil', 'Profile')),
             Expanded(
               child: RefreshIndicator(
                 color: KostaraProfileColors.brandBrown,
-                onRefresh: _viewModel.load,
+                onRefresh: () async {
+                  await _viewModel.load();
+                  await _muatStatusNotifikasi();
+                },
                 child: SingleChildScrollView(
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.fromLTRB(20, 6, 20, 28),
@@ -113,7 +135,7 @@ class _ProfilPageState extends State<ProfilPage> {
                       KostaraProfileIdentityCard(
                         name: profil.nama,
                         email: profil.email,
-                        roleBadge: 'Admin · Pemilik',
+                        roleBadge: tr('Admin · Pemilik', 'Admin · Owner'),
                         fotoUrl: fotoUrl,
                         heroTag: (fotoUrl != null && fotoUrl.isNotEmpty)
                             ? 'profil_admin_avatar'
@@ -123,7 +145,7 @@ class _ProfilPageState extends State<ProfilPage> {
                           context: context,
                           imageUrl: fotoUrl,
                           displayName: profil.nama.isEmpty
-                              ? 'Foto Profil'
+                              ? tr('Foto Profil', 'Profile Photo')
                               : profil.nama,
                           heroTag: (fotoUrl != null && fotoUrl.isNotEmpty)
                               ? 'profil_admin_avatar'
@@ -132,68 +154,66 @@ class _ProfilPageState extends State<ProfilPage> {
                       ),
                       const SizedBox(height: 20),
                       KostaraProfileSection(
-                        title: 'Akun',
+                        title: tr('Akun', 'Account'),
                         items: [
                           KostaraProfileRowItem(
                             icon: Icons.account_circle_outlined,
-                            label: 'Kelola Profil',
+                            label: tr('Kelola Profil', 'Manage Profile'),
                             onTap: _bukaUbahProfil,
                           ),
                           KostaraProfileRowItem(
                             icon: Icons.lock_outline_rounded,
-                            label: 'Ubah Kata Sandi',
+                            label: tr('Ubah Kata Sandi', 'Change Password'),
                             onTap: () => showAdminUbahSandiDialog(context),
                           ),
                           KostaraProfileRowItem(
                             icon: Icons.mark_email_read_outlined,
-                            label: 'Lupa Kata Sandi',
+                            label: tr('Lupa Kata Sandi', 'Forgot Password'),
                             onTap: () => showAdminLupaSandiDialog(context),
                           ),
                           KostaraProfileRowItem(
                             icon: Icons.notifications_outlined,
-                            label: 'Notifikasi',
-                            trailingValue: _notifAktif ? 'Aktif' : 'Nonaktif',
+                            label: tr('Notifikasi', 'Notifications'),
+                            trailingValue: _notifAktif
+                                ? tr('Aktif', 'Active')
+                                : tr('Nonaktif', 'Off'),
                             onTap: _bukaPengaturanNotifikasi,
                           ),
                           KostaraProfileRowItem(
                             icon: Icons.phone_outlined,
-                            label: 'No. Telepon',
+                            label: tr('No. Telepon', 'Phone Number'),
                             trailingValue: telp,
                           ),
                           KostaraProfileRowItem(
                             icon: Icons.location_on_outlined,
-                            label: 'Alamat',
+                            label: tr('Alamat', 'Address'),
                             trailingValue: alamat,
                           ),
                         ],
                       ),
                       const SizedBox(height: 20),
                       KostaraProfileSection(
-                        title: 'Preferensi',
+                        title: tr('Preferensi', 'Preferences'),
                         items: [
                           KostaraProfileRowItem(
                             icon: Icons.translate_rounded,
-                            label: 'Bahasa',
-                            trailingValue: 'Indonesia',
-                            onTap: () {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Bahasa aplikasi: Indonesia'),
-                                ),
-                              );
-                            },
+                            label: tr('Bahasa', 'Language'),
+                            trailingValue: _locale.displayLabel,
+                            onTap: () => showKostaraLanguagePickerSheet(context),
                           ),
                           KostaraProfileRowItem(
                             icon: Icons.info_outline_rounded,
-                            label: 'Tentang Aplikasi',
+                            label: tr('Tentang Aplikasi', 'About App'),
                             trailingValue: 'v1.0.0',
                             onTap: () {
                               showAboutDialog(
                                 context: context,
                                 applicationName: 'KOSTARA',
                                 applicationVersion: '1.0.0',
-                                applicationLegalese:
-                                    'Aplikasi manajemen kos untuk pemilik dan penghuni.',
+                                applicationLegalese: tr(
+                                  'Aplikasi manajemen kos untuk pemilik dan penghuni.',
+                                  'Boarding house management app for owners and tenants.',
+                                ),
                               );
                             },
                           ),
@@ -204,7 +224,7 @@ class _ProfilPageState extends State<ProfilPage> {
                         items: [
                           KostaraProfileRowItem(
                             icon: Icons.logout_rounded,
-                            label: 'Keluar dari Akun',
+                            label: tr('Keluar dari Akun', 'Sign Out'),
                             isDestructive: true,
                             onTap: () => _konfirmasiKeluar(context),
                           ),
@@ -220,12 +240,27 @@ class _ProfilPageState extends State<ProfilPage> {
       ),
       bottomNavigationBar: FloatingBottomNav(
         selectedIndex: 4,
-        items: const [
-          FloatingNavItem(icon: Icons.home_rounded, label: 'Beranda'),
-          FloatingNavItem(icon: Icons.bed_rounded, label: 'Kamar'),
-          FloatingNavItem(icon: Icons.credit_card_rounded, label: 'Pembayaran'),
-          FloatingNavItem(icon: Icons.handyman_rounded, label: 'Maintenance'),
-          FloatingNavItem(icon: Icons.person_rounded, label: 'Profil'),
+        items: [
+          FloatingNavItem(
+            icon: Icons.home_rounded,
+            label: tr('Beranda', 'Home'),
+          ),
+          FloatingNavItem(
+            icon: Icons.bed_rounded,
+            label: tr('Kamar', 'Rooms'),
+          ),
+          FloatingNavItem(
+            icon: Icons.credit_card_rounded,
+            label: tr('Pembayaran', 'Payments'),
+          ),
+          const FloatingNavItem(
+            icon: Icons.handyman_rounded,
+            label: 'Maintenance',
+          ),
+          FloatingNavItem(
+            icon: Icons.person_rounded,
+            label: tr('Profil', 'Profile'),
+          ),
         ],
         onTap: _onNavTap,
       ),
@@ -233,13 +268,16 @@ class _ProfilPageState extends State<ProfilPage> {
   }
 
   Future<void> _konfirmasiKeluar(BuildContext context) async {
+    final tr = _locale.tr;
     final yakin = await showKostaraConfirmDialog(
       context: context,
-      title: 'Keluar dari Akun?',
-      message:
-          'Anda perlu masuk kembali untuk mengakses data kos dan menerima notifikasi.',
-      confirmLabel: 'Keluar',
-      cancelLabel: 'Batal',
+      title: tr('Keluar dari Akun?', 'Sign Out?'),
+      message: tr(
+        'Anda perlu masuk kembali untuk mengakses data kos dan menerima notifikasi.',
+        'You will need to sign in again to access boarding house data and alerts.',
+      ),
+      confirmLabel: tr('Keluar', 'Sign Out'),
+      cancelLabel: tr('Batal', 'Cancel'),
       tone: KostaraDialogTone.destructive,
       icon: Icons.logout_rounded,
     );

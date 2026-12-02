@@ -1,9 +1,11 @@
 import 'package:intl/intl.dart';
 
+import 'package:belajar_dart/config/app_locale.dart';
+
 class Formatters {
   Formatters._();
 
-  static const List<String> _bulan = [
+  static const List<String> _bulanId = [
     'Januari',
     'Februari',
     'Maret',
@@ -17,6 +19,24 @@ class Formatters {
     'November',
     'Desember',
   ];
+
+  static const List<String> _bulanEn = [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+  ];
+
+  static List<String> get _bulan =>
+      KostaraLocaleService.instance.isEnglish ? _bulanEn : _bulanId;
 
   static String tanggal(DateTime date) {
     return DateFormat('dd/MM/yyyy').format(date);

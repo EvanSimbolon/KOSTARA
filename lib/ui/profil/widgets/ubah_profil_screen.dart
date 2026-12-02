@@ -2,12 +2,14 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import 'package:belajar_dart/config/app_locale.dart';
 import 'package:belajar_dart/data/services/image_picker_service.dart';
+import 'package:belajar_dart/data/services/token_session_service.dart';
 import 'package:belajar_dart/ui/core/themes/app_colors.dart';
 import 'package:belajar_dart/ui/core/ui/common_widgets.dart';
 import 'package:belajar_dart/ui/profil/view_models/profil_view_model.dart';
 
-// ---------- HALAMAN: UBAH PROFIL ----------
+// ---------- HALAMAN: UBAH PROFIL PENGHUNI ----------
 class UbahProfilScreen extends StatefulWidget {
   final VoidCallback onBack;
   final VoidCallback onSaved;
@@ -24,13 +26,19 @@ class UbahProfilScreen extends StatefulWidget {
 class _UbahProfilScreenState extends State<UbahProfilScreen> {
   final ProfilViewModel _viewModel = ProfilViewModel();
   final ImagePickerService _imagePicker = ImagePickerService();
+  final KostaraLocaleService _locale = KostaraLocaleService.instance;
+
   late final TextEditingController namaCtrl;
   late final TextEditingController emailCtrl;
   late final TextEditingController telpCtrl;
   late final TextEditingController kamarCtrl;
+  late final TextEditingController tokenCtrl;
+
   File? foto;
   String? fotoUrl;
   bool loading = false;
+  bool _obscureToken = true;
+  bool _hasStoredToken = false;
 
   @override
   void initState() {
@@ -40,19 +48,41 @@ class _UbahProfilScreenState extends State<UbahProfilScreen> {
     emailCtrl = TextEditingController(text: profil.email);
     telpCtrl = TextEditingController(text: profil.telp);
     kamarCtrl = TextEditingController(text: profil.kamar);
+    tokenCtrl = TextEditingController(
+      text: _locale.tr('Memuat...', 'Loading...'),
+    );
+    _locale.addListener(_onLocaleChanged);
     _muatProfil();
+  }
+
+  void _onLocaleChanged() {
+    if (!mounted) return;
+    setState(() {
+      if (!_hasStoredToken) {
+        tokenCtrl.text = _locale.tr('Belum tersimpan', 'Not saved yet');
+      }
+    });
   }
 
   Future<void> _muatProfil() async {
     await _viewModel.load();
+    String? storedToken;
+    try {
+      storedToken = await TokenSessionService().baca();
+    } catch (_) {}
     if (!mounted) return;
 
+    final cleanToken = storedToken?.trim() ?? '';
     setState(() {
       namaCtrl.text = _viewModel.profil.nama;
       emailCtrl.text = _viewModel.profil.email;
       telpCtrl.text = _viewModel.profil.telp;
       kamarCtrl.text = _viewModel.profil.kamar;
       fotoUrl = _viewModel.profil.fotoUrl;
+      _hasStoredToken = cleanToken.isNotEmpty;
+      tokenCtrl.text = _hasStoredToken
+          ? cleanToken
+          : _locale.tr('Belum tersimpan', 'Not saved yet');
     });
   }
 
@@ -63,16 +93,23 @@ class _UbahProfilScreenState extends State<UbahProfilScreen> {
       if (picked != null) setState(() => foto = picked);
     } catch (e) {
       if (!mounted) return;
-      showSnack(context, 'Gagal memilih foto: $e');
+      showSnack(context, '${_locale.tr('Gagal memilih foto', 'Failed to pick photo')}: $e');
     }
   }
 
   Future<void> simpan() async {
     if (loading) return;
+    final tr = _locale.tr;
     if (namaCtrl.text.trim().isEmpty ||
         !emailCtrl.text.contains('@') ||
         telpCtrl.text.trim().isEmpty) {
-      showSnack(context, 'Nama, email (valid), dan telepon wajib diisi');
+      showSnack(
+        context,
+        tr(
+          'Nama, email (valid), dan telepon wajib diisi',
+          'Name, valid email, and phone number are required',
+        ),
+      );
       return;
     }
 
@@ -83,7 +120,11 @@ class _UbahProfilScreenState extends State<UbahProfilScreen> {
         urlBaru = await _viewModel.unggahFoto(foto!);
         if (urlBaru == null) {
           throw StateError(
-            _viewModel.errorMessage ?? 'Gagal mengunggah foto profil.',
+            _viewModel.errorMessage ??
+                tr(
+                  'Gagal mengunggah foto profil.',
+                  'Failed to upload profile photo.',
+                ),
           );
         }
       }
@@ -103,11 +144,18 @@ class _UbahProfilScreenState extends State<UbahProfilScreen> {
         });
         widget.onSaved();
       } else {
-        showSnack(context, _viewModel.errorMessage ?? 'Gagal menyimpan profil');
+        showSnack(
+          context,
+          _viewModel.errorMessage ??
+              tr('Gagal menyimpan profil', 'Failed to save profile'),
+        );
       }
     } catch (error) {
       if (mounted) {
-        showSnack(context, 'Gagal menyimpan profil: $error');
+        showSnack(
+          context,
+          '${tr('Gagal menyimpan profil', 'Failed to save profile')}: $error',
+        );
       }
     } finally {
       if (mounted) setState(() => loading = false);
@@ -116,11 +164,13 @@ class _UbahProfilScreenState extends State<UbahProfilScreen> {
 
   @override
   void dispose() {
+    _locale.removeListener(_onLocaleChanged);
     _viewModel.dispose();
     namaCtrl.dispose();
     emailCtrl.dispose();
     telpCtrl.dispose();
     kamarCtrl.dispose();
+    tokenCtrl.dispose();
     super.dispose();
   }
 
@@ -129,20 +179,50 @@ class _UbahProfilScreenState extends State<UbahProfilScreen> {
     TextEditingController c, {
     TextInputType? type,
     bool readOnly = false,
+    bool obscureText = false,
+    String? helperText,
+    Widget? suffixIcon,
   }) {
+    final baseDecoration = fieldDecoration();
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: labelStyle),
+          Row(
+            children: [
+              Text(label, style: labelStyle),
+              if (readOnly) ...[
+                const SizedBox(width: 6),
+                const Icon(
+                  Icons.lock_outline_rounded,
+                  size: 13,
+                  color: Color(0xFF8A7C6B),
+                ),
+              ],
+            ],
+          ),
           const SizedBox(height: 6),
           TextField(
             controller: c,
             keyboardType: type,
             readOnly: readOnly,
-            style: const TextStyle(fontSize: 12),
-            decoration: fieldDecoration(),
+            obscureText: obscureText,
+            enableInteractiveSelection: !obscureText,
+            style: TextStyle(
+              fontSize: 12,
+              color: readOnly ? const Color(0xFF6B5D50) : Colors.black87,
+            ),
+            decoration: baseDecoration.copyWith(
+              filled: true,
+              fillColor: readOnly ? const Color(0xFFF3EAD7) : Colors.white,
+              suffixIcon: suffixIcon,
+              helperText: helperText,
+              helperStyle: const TextStyle(
+                fontSize: 10.5,
+                color: Color(0xFF8A7C6B),
+              ),
+            ),
           ),
         ],
       ),
@@ -151,6 +231,7 @@ class _UbahProfilScreenState extends State<UbahProfilScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final tr = _locale.tr;
     final gambar = foto != null
         ? FileImage(foto!) as ImageProvider
         : (fotoUrl != null ? NetworkImage(fotoUrl!) : null);
@@ -158,7 +239,7 @@ class _UbahProfilScreenState extends State<UbahProfilScreen> {
     return SingleChildScrollView(
       child: Column(
         children: [
-          PageHeader('Ubah Profil', onBack: widget.onBack),
+          PageHeader(tr('Ubah Profil', 'Edit Profile'), onBack: widget.onBack),
           SectionCard(
             children: [
               Center(
@@ -199,30 +280,63 @@ class _UbahProfilScreenState extends State<UbahProfilScreen> {
                 ),
               ),
               const SizedBox(height: 6),
-              const Center(
+              Center(
                 child: Text(
-                  'Ketuk untuk ganti foto',
-                  style: TextStyle(fontSize: 10),
+                  tr('Ketuk untuk ganti foto', 'Tap to change photo'),
+                  style: const TextStyle(fontSize: 10),
                 ),
               ),
               const SizedBox(height: 16),
-              field('Nama Lengkap', namaCtrl),
+              field(tr('Nama Lengkap', 'Full Name'), namaCtrl),
               field(
                 'Email',
                 emailCtrl,
                 type: TextInputType.emailAddress,
                 readOnly: true,
               ),
-              field('No. Telepon', telpCtrl, type: TextInputType.phone),
               field(
-                'Nomor Kamar',
+                tr('No. Telepon', 'Phone Number'),
+                telpCtrl,
+                type: TextInputType.phone,
+              ),
+              field(
+                tr('Nomor Kamar', 'Room Number'),
                 kamarCtrl,
                 readOnly: true,
+              ),
+              field(
+                tr('Token Akses', 'Access Token'),
+                tokenCtrl,
+                readOnly: true,
+                obscureText: _hasStoredToken && _obscureToken,
+                helperText: tr(
+                  'Token akun diberikan pemilik kos dan tidak dapat diubah.',
+                  'Account token is provided by the owner and cannot be changed.',
+                ),
+                suffixIcon: _hasStoredToken
+                    ? IconButton(
+                        tooltip: _obscureToken
+                            ? tr('Tampilkan token', 'Show token')
+                            : tr('Sembunyikan token', 'Hide token'),
+                        onPressed: () {
+                          setState(() => _obscureToken = !_obscureToken);
+                        },
+                        icon: Icon(
+                          _obscureToken
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
+                          size: 18,
+                          color: const Color(0xFF8A7C6B),
+                        ),
+                      )
+                    : null,
               ),
             ],
           ),
           ActionButtons(
-            submitLabel: loading ? 'Menyimpan...' : 'Simpan',
+            submitLabel: loading
+                ? tr('Menyimpan...', 'Saving...')
+                : tr('Simpan', 'Save'),
             onCancel: widget.onBack,
             onSubmit: loading ? () {} : simpan,
           ),

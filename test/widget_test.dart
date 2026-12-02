@@ -3,14 +3,22 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:belajar_dart/config/app.dart';
+import 'package:belajar_dart/config/app_locale.dart';
 import 'package:belajar_dart/data/services/notification_service.dart';
+import 'package:belajar_dart/data/services/token_session_service.dart';
 import 'package:belajar_dart/domain/models/riwayat_pembayaran.dart';
 import 'package:belajar_dart/routing/app_routes.dart';
+import 'package:belajar_dart/ui/auth/widgets/login_screen.dart';
 import 'package:belajar_dart/ui/core/motion/kostara_motion.dart';
 import 'package:belajar_dart/ui/core/ui/floating_bottom_nav.dart';
 import 'package:belajar_dart/ui/core/ui/kostara_confirm_dialog.dart';
 import 'package:belajar_dart/ui/core/ui/kostara_profile_photo_viewer.dart';
 import 'package:belajar_dart/ui/kalender/widgets/kalender_screen.dart';
+import 'package:belajar_dart/ui/profil/widgets/kostara_language_sheet.dart';
+import 'package:belajar_dart/ui/profil/widgets/kostara_notification_settings_sheet.dart';
+import 'package:belajar_dart/ui/profil/widgets/pengaturan_screen.dart';
+import 'package:belajar_dart/ui/profil/widgets/ubah_profil_screen.dart';
+import 'package:belajar_dart/utils/formatters.dart';
 
 void main() {
   testWidgets('Landing screen renders', (WidgetTester tester) async {
@@ -279,6 +287,230 @@ void main() {
       await tester.tap(find.text('Keluar'));
       await tester.pumpAndSettle();
       expect(lastResult, isTrue);
+    },
+  );
+
+  test(
+    'KostaraLocaleService menyimpan bahasa ke SharedPreferences dan mengubah terjemahan & format tanggal',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final locale = KostaraLocaleService.instance;
+      addTearDown(locale.resetForTest);
+
+      locale.resetForTest();
+      expect(locale.language, KostaraLanguage.id);
+      expect(locale.tr('Bahasa', 'Language'), 'Bahasa');
+      expect(
+        Formatters.tanggalPanjang(DateTime(2026, 8, 17)),
+        '17 Agustus 2026',
+      );
+
+      await locale.setLanguage(KostaraLanguage.en);
+      expect(locale.language, KostaraLanguage.en);
+      expect(locale.tr('Bahasa', 'Language'), 'Language');
+      expect(
+        Formatters.tanggalPanjang(DateTime(2026, 8, 17)),
+        '17 August 2026',
+      );
+
+      // Pastikan tersimpan persisten di SharedPreferences saat dimuat ulang
+      locale.resetForTest();
+      final reloaded = await locale.load(forceReload: true);
+      expect(reloaded, KostaraLanguage.en);
+    },
+  );
+
+  testWidgets(
+    'showKostaraLanguagePickerSheet mengganti bahasa aplikasi secara langsung',
+    (WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final locale = KostaraLocaleService.instance;
+      locale.resetForTest();
+      addTearDown(locale.resetForTest);
+
+      await tester.pumpWidget(
+        AnimatedBuilder(
+          animation: locale,
+          builder: (context, _) => MaterialApp(
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(locale.tr('Preferensi', 'Preferences')),
+                      ElevatedButton(
+                        onPressed: () =>
+                            showKostaraLanguagePickerSheet(context),
+                        child: Text(locale.displayLabel),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('Preferensi'), findsOneWidget);
+      expect(find.text('Indonesia'), findsOneWidget);
+
+      await tester.tap(find.text('Indonesia'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Pilih Bahasa'), findsOneWidget);
+      await tester.tap(find.text('English'));
+      await tester.pumpAndSettle();
+
+      expect(locale.language, KostaraLanguage.en);
+      expect(find.text('Preferences'), findsOneWidget);
+      expect(find.text('English'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'PengaturanScreen penghuni fokus notifikasi tanpa uji notifikasi, keamanan, dan duplikasi tentang aplikasi',
+    (WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues({});
+      KostaraLocaleService.instance.resetForTest();
+      addTearDown(KostaraLocaleService.instance.resetForTest);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: PengaturanScreen(onBack: () {}),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Aktifkan Notifikasi'), findsOneWidget);
+      expect(find.text('Pembayaran & Tagihan'), findsOneWidget);
+      expect(find.text('Kirim Notifikasi Uji'), findsNothing);
+      expect(find.text('Tentang Aplikasi'), findsNothing);
+      expect(find.text('Informasi Akun'), findsNothing);
+      expect(find.text('Verifikasi Nomor HP'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'showKostaraNotificationSettingsSheet admin tidak menampilkan tombol uji notifikasi',
+    (WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues({});
+      KostaraLocaleService.instance.resetForTest();
+      addTearDown(KostaraLocaleService.instance.resetForTest);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: ElevatedButton(
+                  onPressed: () => showKostaraNotificationSettingsSheet(
+                    context: context,
+                    isAdmin: true,
+                  ),
+                  child: const Text('Buka Notif'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Buka Notif'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Pengaturan Notifikasi'), findsOneWidget);
+      expect(find.text('Aktifkan Notifikasi'), findsOneWidget);
+      expect(find.text('Kirim Notifikasi Uji'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'UbahProfilScreen menampilkan Token Akses read-only yang tidak bisa diubah',
+    (WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues({});
+      KostaraLocaleService.instance.resetForTest();
+      addTearDown(KostaraLocaleService.instance.resetForTest);
+
+      await TokenSessionService().simpan('KST-8842-AB');
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: UbahProfilScreen(onBack: () {}, onSaved: () {}),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Token Akses'), findsOneWidget);
+      final tokenField = tester.widget<TextField>(
+        find.byWidgetPredicate(
+          (w) => w is TextField && w.controller?.text == 'KST-8842-AB',
+        ),
+      );
+      expect(tokenField.readOnly, isTrue);
+      expect(tokenField.obscureText, isTrue);
+
+      // Pastikan tombol mata bisa membuka tampilan token namun tetap read-only
+      await tester.ensureVisible(find.byIcon(Icons.visibility_off_outlined));
+      await tester.tap(find.byIcon(Icons.visibility_off_outlined));
+      await tester.pumpAndSettle();
+
+      final revealedField = tester.widget<TextField>(
+        find.byWidgetPredicate(
+          (w) => w is TextField && w.controller?.text == 'KST-8842-AB',
+        ),
+      );
+      expect(revealedField.readOnly, isTrue);
+      expect(revealedField.obscureText, isFalse);
+    },
+  );
+
+  testWidgets(
+    'LoginScreen admin membatalkan dialog Daftar dan Lupa Kata Sandi tanpa redscreen',
+    (WidgetTester tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(home: LoginScreen(isAdmin: true)),
+      );
+      await tester.pumpAndSettle();
+
+      // Buka dialog Daftar Akun Pemilik, isi teks, lalu batalkan
+      await tester.ensureVisible(find.text('Daftar'));
+      await tester.tap(find.text('Daftar'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Daftar Akun Pemilik'), findsOneWidget);
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Nama lengkap'),
+        'Budi',
+      );
+      await tester.tap(find.text('Batal'));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Daftar Akun Pemilik'), findsNothing);
+      expect(tester.takeException(), isNull);
+
+      // Buka dialog Lupa Kata Sandi, isi teks, lalu batalkan
+      await tester.ensureVisible(find.text('Lupa kata sandi?'));
+      await tester.tap(find.text('Lupa kata sandi?'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Lupa Kata Sandi'), findsOneWidget);
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Email admin'),
+        'admin@kostara.id',
+      );
+      await tester.tap(find.text('Batal'));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Lupa Kata Sandi'), findsNothing);
+      expect(tester.takeException(), isNull);
     },
   );
 }

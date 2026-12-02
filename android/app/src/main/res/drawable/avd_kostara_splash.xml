@@ -1,0 +1,304 @@
+<?xml version="1.0" encoding="utf-8"?>
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+
+    <aapt:attr name="android:drawable">
+        <vector
+            android:width="288dp"
+            android:height="288dp"
+            android:viewportWidth="288"
+            android:viewportHeight="288">
+
+            <!-- 1. Tiang vertikal kiri K-House (tepat di tengah 288x288 safe-zone) -->
+            <path
+                android:name="pillar"
+                android:pathData="M 106.3,187.1 L 106.3,100.9"
+                android:strokeColor="#111111"
+                android:strokeWidth="23.7"
+                android:strokeLineCap="round"
+                android:strokeLineJoin="round"
+                android:trimPathEnd="0" />
+
+            <!-- 2. Lengan atap diagonal K-House -->
+            <path
+                android:name="roof"
+                android:pathData="M 106.3,158.0 L 174.7,100.9"
+                android:strokeColor="#111111"
+                android:strokeWidth="23.7"
+                android:strokeLineCap="round"
+                android:strokeLineJoin="round"
+                android:trimPathEnd="0" />
+
+            <!-- 3. Kaki kanan rumah K-House -->
+            <path
+                android:name="leg"
+                android:pathData="M 155.6,150.7 L 179.7,173.7 L 179.7,187.1"
+                android:strokeColor="#111111"
+                android:strokeWidth="23.7"
+                android:strokeLineCap="round"
+                android:strokeLineJoin="round"
+                android:trimPathEnd="0" />
+
+            <!-- 4. Empat jendela emas (#FFB22C) bermain bergelombang pelan & hangat -->
+            <group
+                android:name="pane1_group"
+                android:pivotX="131.24"
+                android:pivotY="178.22"
+                android:scaleX="0.86"
+                android:scaleY="0.86">
+                <path
+                    android:name="pane1"
+                    android:fillAlpha="0"
+                    android:fillColor="#FFB22C"
+                    android:pathData="M 126.9,172.34 L 135.58,172.34 Q 136.97,172.34 136.97,173.73 L 136.97,182.71 Q 136.97,184.10 135.58,184.10 L 126.9,184.10 Q 125.51,184.10 125.51,182.71 L 125.51,173.73 Q 125.51,172.34 126.9,172.34 Z" />
+            </group>
+
+            <group
+                android:name="pane2_group"
+                android:pivotX="145.82"
+                android:pivotY="178.22"
+                android:scaleX="0.86"
+                android:scaleY="0.86">
+                <path
+                    android:name="pane2"
+                    android:fillAlpha="0"
+                    android:fillColor="#FFB22C"
+                    android:pathData="M 141.48,172.34 L 150.16,172.34 Q 151.55,172.34 151.55,173.73 L 151.55,182.71 Q 151.55,184.10 150.16,184.10 L 141.48,184.10 Q 140.09,184.10 140.09,182.71 L 140.09,173.73 Q 140.09,172.34 141.48,172.34 Z" />
+            </group>
+
+            <group
+                android:name="pane3_group"
+                android:pivotX="131.24"
+                android:pivotY="193.12"
+                android:scaleX="0.86"
+                android:scaleY="0.86">
+                <path
+                    android:name="pane3"
+                    android:fillAlpha="0"
+                    android:fillColor="#FFB22C"
+                    android:pathData="M 126.9,187.24 L 135.58,187.24 Q 136.97,187.24 136.97,188.63 L 136.97,197.61 Q 136.97,199.00 135.58,199.00 L 126.9,199.00 Q 125.51,199.00 125.51,197.61 L 125.51,188.63 Q 125.51,187.24 126.9,187.24 Z" />
+            </group>
+
+            <group
+                android:name="pane4_group"
+                android:pivotX="145.82"
+                android:pivotY="193.12"
+                android:scaleX="0.86"
+                android:scaleY="0.86">
+                <path
+                    android:name="pane4"
+                    android:fillAlpha="0"
+                    android:fillColor="#FFB22C"
+                    android:pathData="M 141.48,187.24 L 150.16,187.24 Q 151.55,187.24 151.55,188.63 L 151.55,197.61 Q 151.55,199.00 150.16,199.00 L 141.48,199.00 Q 140.09,199.00 140.09,197.61 L 140.09,188.63 Q 140.09,187.24 141.48,187.24 Z" />
+            </group>
+        </vector>
+    </aapt:attr>
+
+    <!-- Bangun siluet rumah K-House sekali (0 - 390ms) -->
+    <target android:name="pillar">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="200"
+                android:interpolator="@android:interpolator/fast_out_slow_in"
+                android:propertyName="trimPathEnd"
+                android:startOffset="0"
+                android:valueFrom="0"
+                android:valueTo="1"
+                android:valueType="floatType" />
+        </aapt:attr>
+    </target>
+
+    <target android:name="roof">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="200"
+                android:interpolator="@android:interpolator/fast_out_slow_in"
+                android:propertyName="trimPathEnd"
+                android:startOffset="100"
+                android:valueFrom="0"
+                android:valueTo="1"
+                android:valueType="floatType" />
+        </aapt:attr>
+    </target>
+
+    <target android:name="leg">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="190"
+                android:interpolator="@android:interpolator/fast_out_slow_in"
+                android:propertyName="trimPathEnd"
+                android:startOffset="200"
+                android:valueFrom="0"
+                android:valueTo="1"
+                android:valueType="floatType" />
+        </aapt:attr>
+    </target>
+
+    <!-- Jendela 1 berulang lebih pelan (mulai 320ms, durasi 480ms) -->
+    <target android:name="pane1">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="480"
+                android:interpolator="@android:interpolator/fast_out_slow_in"
+                android:propertyName="fillAlpha"
+                android:repeatCount="infinite"
+                android:repeatMode="reverse"
+                android:startOffset="320"
+                android:valueFrom="0.28"
+                android:valueTo="1"
+                android:valueType="floatType" />
+        </aapt:attr>
+    </target>
+    <target android:name="pane1_group">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator
+                    android:duration="480"
+                    android:interpolator="@android:interpolator/fast_out_slow_in"
+                    android:propertyName="scaleX"
+                    android:repeatCount="infinite"
+                    android:repeatMode="reverse"
+                    android:startOffset="320"
+                    android:valueFrom="0.86"
+                    android:valueTo="1.04"
+                    android:valueType="floatType" />
+                <objectAnimator
+                    android:duration="480"
+                    android:interpolator="@android:interpolator/fast_out_slow_in"
+                    android:propertyName="scaleY"
+                    android:repeatCount="infinite"
+                    android:repeatMode="reverse"
+                    android:startOffset="320"
+                    android:valueFrom="0.86"
+                    android:valueTo="1.04"
+                    android:valueType="floatType" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <!-- Jendela 2 berulang (stagger +140ms -> 460ms) -->
+    <target android:name="pane2">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="480"
+                android:interpolator="@android:interpolator/fast_out_slow_in"
+                android:propertyName="fillAlpha"
+                android:repeatCount="infinite"
+                android:repeatMode="reverse"
+                android:startOffset="460"
+                android:valueFrom="0.28"
+                android:valueTo="1"
+                android:valueType="floatType" />
+        </aapt:attr>
+    </target>
+    <target android:name="pane2_group">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator
+                    android:duration="480"
+                    android:interpolator="@android:interpolator/fast_out_slow_in"
+                    android:propertyName="scaleX"
+                    android:repeatCount="infinite"
+                    android:repeatMode="reverse"
+                    android:startOffset="460"
+                    android:valueFrom="0.86"
+                    android:valueTo="1.04"
+                    android:valueType="floatType" />
+                <objectAnimator
+                    android:duration="480"
+                    android:interpolator="@android:interpolator/fast_out_slow_in"
+                    android:propertyName="scaleY"
+                    android:repeatCount="infinite"
+                    android:repeatMode="reverse"
+                    android:startOffset="460"
+                    android:valueFrom="0.86"
+                    android:valueTo="1.04"
+                    android:valueType="floatType" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <!-- Jendela 3 berulang (stagger +140ms -> 600ms) -->
+    <target android:name="pane3">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="480"
+                android:interpolator="@android:interpolator/fast_out_slow_in"
+                android:propertyName="fillAlpha"
+                android:repeatCount="infinite"
+                android:repeatMode="reverse"
+                android:startOffset="600"
+                android:valueFrom="0.28"
+                android:valueTo="1"
+                android:valueType="floatType" />
+        </aapt:attr>
+    </target>
+    <target android:name="pane3_group">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator
+                    android:duration="480"
+                    android:interpolator="@android:interpolator/fast_out_slow_in"
+                    android:propertyName="scaleX"
+                    android:repeatCount="infinite"
+                    android:repeatMode="reverse"
+                    android:startOffset="600"
+                    android:valueFrom="0.86"
+                    android:valueTo="1.04"
+                    android:valueType="floatType" />
+                <objectAnimator
+                    android:duration="480"
+                    android:interpolator="@android:interpolator/fast_out_slow_in"
+                    android:propertyName="scaleY"
+                    android:repeatCount="infinite"
+                    android:repeatMode="reverse"
+                    android:startOffset="600"
+                    android:valueFrom="0.86"
+                    android:valueTo="1.04"
+                    android:valueType="floatType" />
+            </set>
+        </aapt:attr>
+    </target>
+
+    <!-- Jendela 4 berulang (stagger +140ms -> 740ms) -->
+    <target android:name="pane4">
+        <aapt:attr name="android:animation">
+            <objectAnimator
+                android:duration="480"
+                android:interpolator="@android:interpolator/fast_out_slow_in"
+                android:propertyName="fillAlpha"
+                android:repeatCount="infinite"
+                android:repeatMode="reverse"
+                android:startOffset="740"
+                android:valueFrom="0.28"
+                android:valueTo="1"
+                android:valueType="floatType" />
+        </aapt:attr>
+    </target>
+    <target android:name="pane4_group">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator
+                    android:duration="480"
+                    android:interpolator="@android:interpolator/fast_out_slow_in"
+                    android:propertyName="scaleX"
+                    android:repeatCount="infinite"
+                    android:repeatMode="reverse"
+                    android:startOffset="740"
+                    android:valueFrom="0.86"
+                    android:valueTo="1.04"
+                    android:valueType="floatType" />
+                <objectAnimator
+                    android:duration="480"
+                    android:interpolator="@android:interpolator/fast_out_slow_in"
+                    android:propertyName="scaleY"
+                    android:repeatCount="infinite"
+                    android:repeatMode="reverse"
+                    android:startOffset="740"
+                    android:valueFrom="0.86"
+                    android:valueTo="1.04"
+                    android:valueType="floatType" />
+            </set>
+        </aapt:attr>
+    </target>
+</animated-vector>

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'package:belajar_dart/config/app_locale.dart';
 import 'package:belajar_dart/data/repositories/auth_repository.dart';
 import 'package:belajar_dart/data/services/notification_service.dart';
 import 'package:belajar_dart/data/services/supabase_service.dart';
@@ -58,84 +59,101 @@ class _LandingScreenState extends State<LandingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 40.0, vertical: 24.0),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-              const SizedBox(height: 60),
-              Image.asset(
-                'assets/logo_kostara.png',
-                height: 120,
-                fit: BoxFit.contain,
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'Selamat datang di KOSTARA',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 15,
-                  color: AppTheme.primaryDark,
+    return AnimatedBuilder(
+      animation: KostaraLocaleService.instance,
+      builder: (context, _) {
+        final tr = KostaraLocaleService.instance.tr;
+        return Scaffold(
+          body: SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 40.0,
+                  vertical: 24.0,
                 ),
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'Masuk Sebagai',
-                style: TextStyle(color: Colors.black54, fontSize: 13),
-              ),
-              const SizedBox(height: 24),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => const LoginScreen(isAdmin: false),
-                      ),
-                    );
-                  },
-                  child: const Text(
-                    'Penghuni Kos',
-                    style: TextStyle(
-                      color: AppTheme.primaryDark,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 12,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const SizedBox(height: 60),
+                    Image.asset(
+                      'assets/logo_kostara.png',
+                      height: 120,
+                      fit: BoxFit.contain,
                     ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => const LoginScreen(isAdmin: true),
+                    const SizedBox(height: 16),
+                    Text(
+                      tr(
+                        'Selamat datang di KOSTARA',
+                        'Welcome to KOSTARA',
                       ),
-                    );
-                  },
-                  child: const Text(
-                    'Admin',
-                    style: TextStyle(
-                      color: AppTheme.primaryDark,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 12,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                        color: AppTheme.primaryDark,
+                      ),
                     ),
-                  ),
+                    const SizedBox(height: 6),
+                    Text(
+                      tr('Masuk Sebagai', 'Sign in as'),
+                      style: const TextStyle(
+                        color: Colors.black54,
+                        fontSize: 13,
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) =>
+                                  const LoginScreen(isAdmin: false),
+                            ),
+                          );
+                        },
+                        child: Text(
+                          tr('Penghuni Kos', 'Tenant'),
+                          style: const TextStyle(
+                            color: AppTheme.primaryDark,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) =>
+                                  const LoginScreen(isAdmin: true),
+                            ),
+                          );
+                        },
+                        child: const Text(
+                          'Admin',
+                          style: TextStyle(
+                            color: AppTheme.primaryDark,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 40),
+                  ],
                 ),
               ),
-              const SizedBox(height: 40),
-            ],
+            ),
           ),
-        ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

@@ -98,6 +98,8 @@ class NotificationService {
 
   StreamSubscription<List<Map<String, dynamic>>>? _subscription;
   NotificationPreferences _prefs = const NotificationPreferences();
+  final ValueNotifier<NotificationPreferences> preferencesListenable =
+      ValueNotifier<NotificationPreferences>(const NotificationPreferences());
   bool _initialized = false;
   bool _prefsLoaded = false;
   String? _lastUserId;
@@ -138,6 +140,7 @@ class NotificationService {
         pemeliharaan: sp.getBool(_keyPemeliharaan) ?? true,
       );
       _prefsLoaded = true;
+      preferencesListenable.value = _prefs;
     } catch (e) {
       debugPrint('NotificationService.getPreferences error: $e');
     }
@@ -150,6 +153,7 @@ class NotificationService {
   ) async {
     _prefs = next;
     _prefsLoaded = true;
+    preferencesListenable.value = next;
 
     try {
       final sp = await SharedPreferences.getInstance();

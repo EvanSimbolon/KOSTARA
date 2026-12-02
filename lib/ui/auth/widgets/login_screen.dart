@@ -82,258 +82,44 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _daftar() async {
-    final namaCtrl = TextEditingController();
-    final kosCtrl = TextEditingController();
-    final emailCtrl = TextEditingController(
-      text: _identifierController.text.trim(),
-    );
-    final sandiCtrl = TextEditingController();
-    final konfirmasiCtrl = TextEditingController();
-    var memuat = false;
-    String? pesanError;
-
-    await showDialog<void>(
+    final langsungMasuk = await showDialog<bool>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('Daftar Akun Pemilik'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Buat akun pemilik kos baru menggunakan email Anda sendiri.',
-                  style: TextStyle(fontSize: 12),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: namaCtrl,
-                  decoration: const InputDecoration(hintText: 'Nama lengkap'),
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: kosCtrl,
-                  decoration: const InputDecoration(hintText: 'Nama kos'),
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: emailCtrl,
-                  keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(hintText: 'Email pemilik'),
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: sandiCtrl,
-                  obscureText: true,
-                  decoration: const InputDecoration(
-                    hintText: 'Kata sandi (min. 6 karakter)',
-                  ),
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: konfirmasiCtrl,
-                  obscureText: true,
-                  decoration: const InputDecoration(
-                    hintText: 'Konfirmasi kata sandi',
-                  ),
-                ),
-                if (pesanError != null) ...[
-                  const SizedBox(height: 10),
-                  Text(
-                    pesanError!,
-                    style: const TextStyle(
-                      color: _danger,
-                      fontSize: 12,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: memuat ? null : () => Navigator.pop(ctx),
-              child: const Text('Batal'),
-            ),
-            ElevatedButton(
-              onPressed: memuat
-                  ? null
-                  : () async {
-                      if (namaCtrl.text.trim().isEmpty ||
-                          kosCtrl.text.trim().isEmpty ||
-                          emailCtrl.text.trim().isEmpty) {
-                        setDialogState(
-                          () => pesanError = 'Semua kolom wajib diisi.',
-                        );
-                        return;
-                      }
-                      if (sandiCtrl.text.length < 6 ||
-                          sandiCtrl.text != konfirmasiCtrl.text) {
-                        setDialogState(
-                          () => pesanError =
-                              'Kata sandi minimal 6 karakter dan harus sama.',
-                        );
-                        return;
-                      }
-
-                      setDialogState(() {
-                        memuat = true;
-                        pesanError = null;
-                      });
-                      try {
-                        final langsungMasuk =
-                            await const AuthService().daftarOwner(
-                          nama: namaCtrl.text,
-                          namaKos: kosCtrl.text,
-                          email: emailCtrl.text,
-                          password: sandiCtrl.text,
-                        );
-                        if (!mounted || !ctx.mounted) return;
-                        Navigator.pop(ctx);
-                        if (langsungMasuk) {
-                          Navigator.of(context).pushNamedAndRemoveUntil(
-                            AppRoutes.adminDashboard,
-                            (route) => false,
-                          );
-                        } else {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                'Pendaftaran berhasil! Periksa email untuk konfirmasi lalu masuk.',
-                              ),
-                            ),
-                          );
-                        }
-                      } catch (error) {
-                        if (!ctx.mounted) return;
-                        setDialogState(() {
-                          memuat = false;
-                          pesanError = _pesanRamah(error);
-                        });
-                      }
-                    },
-              child: memuat
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Text('Daftar'),
-            ),
-          ],
-        ),
+      builder: (_) => _DialogDaftarOwner(
+        initialEmail: _identifierController.text.trim(),
       ),
     );
+    if (!mounted || langsungMasuk == null) return;
 
-    namaCtrl.dispose();
-    kosCtrl.dispose();
-    emailCtrl.dispose();
-    sandiCtrl.dispose();
-    konfirmasiCtrl.dispose();
-  }
-
-  String _pesanRamah(Object error) {
-    final teks = error.toString();
-    final pesan = teks.replaceFirst(RegExp(r'^[A-Za-z]+Exception:\s*'), '');
-    if (pesan.isEmpty) return 'Terjadi kesalahan. Silakan coba lagi.';
-    return pesan[0].toUpperCase() + pesan.substring(1);
+    if (langsungMasuk) {
+      Navigator.of(context).pushNamedAndRemoveUntil(
+        AppRoutes.adminDashboard,
+        (route) => false,
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Pendaftaran berhasil! Periksa email untuk konfirmasi lalu masuk.',
+          ),
+        ),
+      );
+    }
   }
 
   Future<void> _lupaSandi() async {
-    final email = TextEditingController(
-      text: _identifierController.text.trim(),
-    );
-    var memuat = false;
-    String? pesanError;
-
-    await showDialog<void>(
+    final terkirim = await showDialog<bool>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('Lupa Kata Sandi'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Masukkan email admin. Tautan untuk membuat kata sandi baru '
-                'akan dikirim ke email tersebut.',
-                style: TextStyle(fontSize: 12),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: email,
-                keyboardType: TextInputType.emailAddress,
-                decoration: const InputDecoration(hintText: 'Email admin'),
-              ),
-              if (pesanError != null) ...[
-                const SizedBox(height: 12),
-                Text(
-                  pesanError!,
-                  style: const TextStyle(
-                    color: _danger,
-                    fontSize: 12,
-                  ),
-                ),
-              ],
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: memuat ? null : () => Navigator.pop(ctx),
-              child: const Text('Batal'),
-            ),
-            ElevatedButton(
-              onPressed: memuat
-                  ? null
-                  : () async {
-                      if (email.text.trim().isEmpty) {
-                        setDialogState(
-                          () => pesanError = 'Email admin wajib diisi',
-                        );
-                        return;
-                      }
-
-                      setDialogState(() {
-                        memuat = true;
-                        pesanError = null;
-                      });
-                      try {
-                        await const AuthService().kirimEmailResetKataSandi(
-                          email.text.trim(),
-                        );
-                        if (!mounted || !ctx.mounted) return;
-                        Navigator.pop(ctx);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Tautan reset dikirim. Periksa kotak masuk email.',
-                            ),
-                          ),
-                        );
-                      } catch (error) {
-                        if (!ctx.mounted) return;
-                        setDialogState(() {
-                          memuat = false;
-                          pesanError = _pesanRamah(error);
-                        });
-                      }
-                    },
-              child: memuat
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Text('Kirim'),
-            ),
-          ],
-        ),
+      builder: (_) => _DialogLupaSandi(
+        initialEmail: _identifierController.text.trim(),
       ),
     );
+    if (!mounted || terkirim != true) return;
 
-    email.dispose();
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Tautan reset dikirim. Periksa kotak masuk email.'),
+      ),
+    );
   }
 
   InputDecoration _buildFieldDecoration({
@@ -805,4 +591,265 @@ class _GoogleLogoPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+String _pesanRamah(Object error) {
+  final teks = error.toString();
+  final pesan = teks.replaceFirst(RegExp(r'^[A-Za-z]+Exception:\s*'), '');
+  if (pesan.isEmpty) return 'Terjadi kesalahan. Silakan coba lagi.';
+  return pesan[0].toUpperCase() + pesan.substring(1);
+}
+
+class _DialogDaftarOwner extends StatefulWidget {
+  const _DialogDaftarOwner({required this.initialEmail});
+
+  final String initialEmail;
+
+  @override
+  State<_DialogDaftarOwner> createState() => _DialogDaftarOwnerState();
+}
+
+class _DialogDaftarOwnerState extends State<_DialogDaftarOwner> {
+  static const Color _danger = Color(0xFFC63D2F);
+
+  late final TextEditingController _namaCtrl;
+  late final TextEditingController _kosCtrl;
+  late final TextEditingController _emailCtrl;
+  late final TextEditingController _sandiCtrl;
+  late final TextEditingController _konfirmasiCtrl;
+
+  bool _memuat = false;
+  String? _pesanError;
+
+  @override
+  void initState() {
+    super.initState();
+    _namaCtrl = TextEditingController();
+    _kosCtrl = TextEditingController();
+    _emailCtrl = TextEditingController(text: widget.initialEmail);
+    _sandiCtrl = TextEditingController();
+    _konfirmasiCtrl = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _namaCtrl.dispose();
+    _kosCtrl.dispose();
+    _emailCtrl.dispose();
+    _sandiCtrl.dispose();
+    _konfirmasiCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_namaCtrl.text.trim().isEmpty ||
+        _kosCtrl.text.trim().isEmpty ||
+        _emailCtrl.text.trim().isEmpty) {
+      setState(() => _pesanError = 'Semua kolom wajib diisi.');
+      return;
+    }
+    if (_sandiCtrl.text.length < 6 ||
+        _sandiCtrl.text != _konfirmasiCtrl.text) {
+      setState(
+        () => _pesanError = 'Kata sandi minimal 6 karakter dan harus sama.',
+      );
+      return;
+    }
+
+    setState(() {
+      _memuat = true;
+      _pesanError = null;
+    });
+    try {
+      final langsungMasuk = await const AuthService().daftarOwner(
+        nama: _namaCtrl.text,
+        namaKos: _kosCtrl.text,
+        email: _emailCtrl.text,
+        password: _sandiCtrl.text,
+      );
+      if (!mounted) return;
+      Navigator.of(context).pop(langsungMasuk);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _memuat = false;
+        _pesanError = _pesanRamah(error);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Daftar Akun Pemilik'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Buat akun pemilik kos baru menggunakan email Anda sendiri.',
+              style: TextStyle(fontSize: 12),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _namaCtrl,
+              decoration: const InputDecoration(hintText: 'Nama lengkap'),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _kosCtrl,
+              decoration: const InputDecoration(hintText: 'Nama kos'),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _emailCtrl,
+              keyboardType: TextInputType.emailAddress,
+              decoration: const InputDecoration(hintText: 'Email pemilik'),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _sandiCtrl,
+              obscureText: true,
+              decoration: const InputDecoration(
+                hintText: 'Kata sandi (min. 6 karakter)',
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _konfirmasiCtrl,
+              obscureText: true,
+              decoration: const InputDecoration(
+                hintText: 'Konfirmasi kata sandi',
+              ),
+            ),
+            if (_pesanError != null) ...[
+              const SizedBox(height: 10),
+              Text(
+                _pesanError!,
+                style: const TextStyle(color: _danger, fontSize: 12),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _memuat ? null : () => Navigator.of(context).pop(),
+          child: const Text('Batal'),
+        ),
+        ElevatedButton(
+          onPressed: _memuat ? null : _submit,
+          child: _memuat
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Text('Daftar'),
+        ),
+      ],
+    );
+  }
+}
+
+class _DialogLupaSandi extends StatefulWidget {
+  const _DialogLupaSandi({required this.initialEmail});
+
+  final String initialEmail;
+
+  @override
+  State<_DialogLupaSandi> createState() => _DialogLupaSandiState();
+}
+
+class _DialogLupaSandiState extends State<_DialogLupaSandi> {
+  static const Color _danger = Color(0xFFC63D2F);
+
+  late final TextEditingController _emailCtrl;
+  bool _memuat = false;
+  String? _pesanError;
+
+  @override
+  void initState() {
+    super.initState();
+    _emailCtrl = TextEditingController(text: widget.initialEmail);
+  }
+
+  @override
+  void dispose() {
+    _emailCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_emailCtrl.text.trim().isEmpty) {
+      setState(() => _pesanError = 'Email admin wajib diisi');
+      return;
+    }
+
+    setState(() {
+      _memuat = true;
+      _pesanError = null;
+    });
+    try {
+      await const AuthService().kirimEmailResetKataSandi(
+        _emailCtrl.text.trim(),
+      );
+      if (!mounted) return;
+      Navigator.of(context).pop(true);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _memuat = false;
+        _pesanError = _pesanRamah(error);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Lupa Kata Sandi'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Masukkan email admin. Tautan untuk membuat kata sandi baru '
+            'akan dikirim ke email tersebut.',
+            style: TextStyle(fontSize: 12),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _emailCtrl,
+            keyboardType: TextInputType.emailAddress,
+            decoration: const InputDecoration(hintText: 'Email admin'),
+          ),
+          if (_pesanError != null) ...[
+            const SizedBox(height: 12),
+            Text(
+              _pesanError!,
+              style: const TextStyle(color: _danger, fontSize: 12),
+            ),
+          ],
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: _memuat ? null : () => Navigator.of(context).pop(),
+          child: const Text('Batal'),
+        ),
+        ElevatedButton(
+          onPressed: _memuat ? null : _submit,
+          child: _memuat
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Text('Kirim'),
+        ),
+      ],
+    );
+  }
 }

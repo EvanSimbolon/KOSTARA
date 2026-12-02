@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:belajar_dart/config/app_config.dart';
+import 'package:belajar_dart/config/app_locale.dart';
 import 'package:belajar_dart/data/services/auth_service.dart';
 import 'package:belajar_dart/routing/app_router.dart';
 import 'package:belajar_dart/routing/app_routes.dart';
@@ -116,13 +117,16 @@ class _KostaraAppState extends State<KostaraApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      navigatorKey: _navigatorKey,
-      debugShowCheckedModeBanner: false,
-      title: AppConfig.appName,
-      theme: AppTheme.themeData,
-      initialRoute: AppRoutes.landing,
-      routes: AppRouter.routes,
+    return AnimatedBuilder(
+      animation: KostaraLocaleService.instance,
+      builder: (context, _) => MaterialApp(
+        navigatorKey: _navigatorKey,
+        debugShowCheckedModeBanner: false,
+        title: AppConfig.appName,
+        theme: AppTheme.themeData,
+        initialRoute: AppRoutes.landing,
+        routes: AppRouter.routes,
+      ),
     );
   }
 }

@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 
+import 'package:belajar_dart/config/app_locale.dart';
 import 'package:belajar_dart/data/services/notification_service.dart';
 import 'package:belajar_dart/ui/core/motion/kostara_motion.dart';
 import 'package:belajar_dart/ui/profil/widgets/kostara_profile_sections.dart';
 
 /// Membuka bottom sheet pengaturan notifikasi yang terhubung langsung ke
-/// `NotificationService` (`SharedPreferences` + izin OS + notifikasi uji nyata).
+/// `NotificationService` (`SharedPreferences` + izin OS perangkat).
 Future<NotificationPreferences?> showKostaraNotificationSettingsSheet({
   required BuildContext context,
   bool isAdmin = false,
@@ -32,12 +33,12 @@ class _KostaraNotificationSettingsSheet extends StatefulWidget {
 class _KostaraNotificationSettingsSheetState
     extends State<_KostaraNotificationSettingsSheet> {
   final NotificationService _service = NotificationService();
+  final KostaraLocaleService _locale = KostaraLocaleService.instance;
 
   NotificationPreferences _prefs = const NotificationPreferences();
   bool _loading = true;
   bool _osPermissionGranted = true;
   int _pendingCount = 0;
-  bool _sendingTest = false;
   String? _statusMessage;
   bool _statusIsError = false;
 
@@ -77,58 +78,28 @@ class _KostaraNotificationSettingsSheetState
   }
 
   Future<void> _mintaIzinOs() async {
+    final tr = _locale.tr;
     final granted = await _service.mintaIzinNotifikasi();
     if (!mounted) return;
     setState(() {
       _osPermissionGranted = granted;
       _statusIsError = !granted;
       _statusMessage = granted
-          ? 'Izin notifikasi perangkat berhasil diaktifkan.'
-          : 'Izin notifikasi masih ditolak. Aktifkan lewat Pengaturan Android.';
-    });
-  }
-
-  Future<void> _kirimUji() async {
-    setState(() {
-      _sendingTest = true;
-      _statusMessage = null;
-    });
-
-    final result = await _service.kirimNotifikasiUji(isAdmin: widget.isAdmin);
-    final izin = await _service.cekIzinNotifikasi();
-    final pending = await _service.jumlahNotifikasiTerjadwal();
-    if (!mounted) return;
-
-    setState(() {
-      _sendingTest = false;
-      _osPermissionGranted = izin;
-      _pendingCount = pending;
-      switch (result) {
-        case TestNotificationResult.terkirim:
-          _statusIsError = false;
-          _statusMessage =
-              'Notifikasi uji terkirim. Cek bilah notifikasi perangkat Anda.';
-          break;
-        case TestNotificationResult.nonaktifDiAplikasi:
-          _statusIsError = true;
-          _statusMessage =
-              'Aktifkan sakelar notifikasi terlebih dahulu untuk menguji.';
-          break;
-        case TestNotificationResult.izinPerangkatDitolak:
-          _statusIsError = true;
-          _statusMessage =
-              'Izin notifikasi perangkat ditolak. Aktifkan di Pengaturan sistem.';
-          break;
-        case TestNotificationResult.gagal:
-          _statusIsError = true;
-          _statusMessage = 'Gagal mengirim notifikasi uji di perangkat ini.';
-          break;
-      }
+          ? tr(
+              'Izin notifikasi perangkat berhasil diaktifkan.',
+              'Device notification permission enabled.',
+            )
+          : tr(
+              'Izin notifikasi masih ditolak. Aktifkan lewat Pengaturan Android.',
+              'Notification permission denied. Enable it in system Settings.',
+            );
     });
   }
 
   @override
   Widget build(BuildContext context) {
+    final tr = _locale.tr;
+
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -144,7 +115,7 @@ class _KostaraNotificationSettingsSheetState
         child: SafeArea(
           top: false,
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 22),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -166,9 +137,12 @@ class _KostaraNotificationSettingsSheetState
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'Pengaturan Notifikasi',
-                            style: TextStyle(
+                          Text(
+                            tr(
+                              'Pengaturan Notifikasi',
+                              'Notification Settings',
+                            ),
+                            style: const TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w800,
                               color: KostaraProfileColors.primaryText,
@@ -178,8 +152,14 @@ class _KostaraNotificationSettingsSheetState
                           const SizedBox(height: 2),
                           Text(
                             widget.isAdmin
-                                ? 'Kelola pemberitahuan kos langsung di perangkat Anda'
-                                : 'Kelola pengingat tagihan & info kos Anda',
+                                ? tr(
+                                    'Kelola pemberitahuan kos langsung di perangkat Anda',
+                                    'Manage boarding house alerts on your device',
+                                  )
+                                : tr(
+                                    'Kelola pengingat tagihan & info kos Anda',
+                                    'Manage billing reminders & house updates',
+                                  ),
                             style: const TextStyle(
                               fontSize: 12.5,
                               color: KostaraProfileColors.mutedText,
@@ -233,30 +213,36 @@ class _KostaraNotificationSettingsSheetState
                     ),
                   )
                 else ...[
-                  // Status empiris izin OS & jumlah pengingat terjadwal
                   _buildPermissionBanner(),
                   const SizedBox(height: 14),
-                  // Sakelar utama
                   _buildCardContainer(
                     children: [
                       _buildSwitchTile(
                         icon: Icons.notifications_active_outlined,
-                        title: 'Aktifkan Notifikasi',
+                        title: tr(
+                          'Aktifkan Notifikasi',
+                          'Enable Notifications',
+                        ),
                         subtitle: _prefs.aktif
-                            ? 'Notifikasi real-time & pengingat aktif'
-                            : 'Semua notifikasi lokal dijeda',
+                            ? tr(
+                                'Notifikasi real-time & pengingat aktif',
+                                'Real-time alerts & reminders active',
+                              )
+                            : tr(
+                                'Semua notifikasi lokal dijeda',
+                                'All local notifications paused',
+                              ),
                         value: _prefs.aktif,
                         onChanged: (v) => _savePrefs(_prefs.copyWith(aktif: v)),
                       ),
                     ],
                   ),
                   const SizedBox(height: 14),
-                  // Kategori notifikasi
-                  const Padding(
-                    padding: EdgeInsets.only(left: 4, bottom: 8),
+                  Padding(
+                    padding: const EdgeInsets.only(left: 4, bottom: 8),
                     child: Text(
-                      'Kategori Pemberitahuan',
-                      style: TextStyle(
+                      tr('Kategori Pemberitahuan', 'Alert Categories'),
+                      style: const TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w500,
                         color: KostaraProfileColors.mutedText,
@@ -273,10 +259,19 @@ class _KostaraNotificationSettingsSheetState
                       children: [
                         _buildSwitchTile(
                           icon: Icons.receipt_long_outlined,
-                          title: 'Pembayaran & Tagihan',
+                          title: tr(
+                            'Pembayaran & Tagihan',
+                            'Payments & Billing',
+                          ),
                           subtitle: widget.isAdmin
-                              ? 'Bukti bayar masuk & verifikasi'
-                              : 'Pengingat jatuh tempo & status bayar',
+                              ? tr(
+                                  'Bukti bayar masuk & verifikasi',
+                                  'Incoming receipts & verification',
+                                )
+                              : tr(
+                                  'Pengingat jatuh tempo & status bayar',
+                                  'Due date reminders & payment status',
+                                ),
                           value: _prefs.pembayaran,
                           enabled: _prefs.aktif,
                           onChanged: (v) =>
@@ -291,10 +286,19 @@ class _KostaraNotificationSettingsSheetState
                         ),
                         _buildSwitchTile(
                           icon: Icons.chat_bubble_outline_rounded,
-                          title: 'Keluhan & Kerusakan',
+                          title: tr(
+                            'Keluhan & Kerusakan',
+                            'Complaints & Issues',
+                          ),
                           subtitle: widget.isAdmin
-                              ? 'Laporan keluhan baru penghuni'
-                              : 'Pembaruan status keluhan Anda',
+                              ? tr(
+                                  'Laporan keluhan baru penghuni',
+                                  'New tenant complaint reports',
+                                )
+                              : tr(
+                                  'Pembaruan status keluhan Anda',
+                                  'Updates on your submitted issues',
+                                ),
                           value: _prefs.keluhan,
                           enabled: _prefs.aktif,
                           onChanged: (v) =>
@@ -309,10 +313,19 @@ class _KostaraNotificationSettingsSheetState
                         ),
                         _buildSwitchTile(
                           icon: Icons.handyman_outlined,
-                          title: 'Maintenance & Info',
+                          title: tr(
+                            'Maintenance & Info',
+                            'Maintenance & Updates',
+                          ),
                           subtitle: widget.isAdmin
-                              ? 'Jadwal perawatan kamar terjadwal'
-                              : 'Jadwal maintenance & pengumuman kos',
+                              ? tr(
+                                  'Jadwal perawatan kamar terjadwal',
+                                  'Scheduled room maintenance alerts',
+                                )
+                              : tr(
+                                  'Jadwal maintenance & pengumuman kos',
+                                  'Maintenance schedule & house news',
+                                ),
                           value: _prefs.pemeliharaan,
                           enabled: _prefs.aktif,
                           onChanged: (v) =>
@@ -349,53 +362,6 @@ class _KostaraNotificationSettingsSheetState
                       ),
                     ),
                   ],
-                  const SizedBox(height: 16),
-                  // Tombol kirim notifikasi uji empiris
-                  KostaraPressable(
-                    enabled: !_sendingTest && _prefs.aktif,
-                    pressedScale: 0.98,
-                    child: SizedBox(
-                      width: double.infinity,
-                      height: 48,
-                      child: ElevatedButton.icon(
-                        onPressed:
-                            (!_sendingTest && _prefs.aktif) ? _kirimUji : null,
-                        icon: _sendingTest
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : const Icon(
-                                Icons.send_rounded,
-                                size: 18,
-                              ),
-                        label: Text(
-                          _sendingTest
-                              ? 'Mengirim...'
-                              : 'Kirim Notifikasi Uji',
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: KostaraProfileColors.brandBrown,
-                          disabledBackgroundColor: KostaraProfileColors
-                              .brandBrown
-                              .withValues(alpha: 0.4),
-                          foregroundColor: Colors.white,
-                          elevation: 0,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
                 ],
               ],
             ),
@@ -406,6 +372,7 @@ class _KostaraNotificationSettingsSheetState
   }
 
   Widget _buildPermissionBanner() {
+    final tr = _locale.tr;
     final ok = _osPermissionGranted;
     final accent = ok ? const Color(0xFF1F7A45) : KostaraProfileColors.danger;
 
@@ -444,8 +411,11 @@ class _KostaraNotificationSettingsSheetState
               children: [
                 Text(
                   ok
-                      ? 'Izin Perangkat: Aktif'
-                      : 'Izin Perangkat: Belum Aktif',
+                      ? tr('Izin Perangkat: Aktif', 'Device Permission: Active')
+                      : tr(
+                          'Izin Perangkat: Belum Aktif',
+                          'Device Permission: Inactive',
+                        ),
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
@@ -454,7 +424,10 @@ class _KostaraNotificationSettingsSheetState
                 ),
                 const SizedBox(height: 1),
                 Text(
-                  '$_pendingCount pengingat terjadwal di perangkat',
+                  tr(
+                    '$_pendingCount pengingat terjadwal di perangkat',
+                    '$_pendingCount scheduled reminders on device',
+                  ),
                   style: const TextStyle(
                     fontSize: 11.5,
                     color: KostaraProfileColors.mutedText,
@@ -470,9 +443,12 @@ class _KostaraNotificationSettingsSheetState
                 foregroundColor: KostaraProfileColors.brandBrown,
                 padding: const EdgeInsets.symmetric(horizontal: 10),
               ),
-              child: const Text(
-                'Izinkan',
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5),
+              child: Text(
+                tr('Izinkan', 'Allow'),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 12.5,
+                ),
               ),
             ),
         ],

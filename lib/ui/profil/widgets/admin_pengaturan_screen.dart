@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import 'package:belajar_dart/config/app_locale.dart';
 import 'package:belajar_dart/data/services/auth_service.dart';
 import 'package:belajar_dart/ui/core/ui/common_widgets.dart';
+import 'package:belajar_dart/ui/profil/widgets/kostara_language_sheet.dart';
 import 'package:belajar_dart/ui/profil/widgets/kostara_notification_settings_sheet.dart';
 
 class PengaturanPage extends StatelessWidget {
@@ -15,176 +17,116 @@ class PengaturanPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: _background,
-      body: Center(
-        child: FittedBox(
-          fit: BoxFit.contain,
-          child: Container(
-            width: 428,
-            height: 926,
-            clipBehavior: Clip.antiAlias,
-            decoration: const BoxDecoration(color: _background),
-            child: Stack(
-              children: [
-                Positioned(
-                  left: 0,
-                  top: -8,
-                  child: Container(
-                    width: 428,
-                    height: 120,
-                    color: _headerBrown,
-                  ),
-                ),
-                Positioned(
-                  left: 8,
-                  top: 42,
-                  child: SizedBox(
-                    width: 38,
-                    height: 38,
-                    child: IconButton(
-                      padding: EdgeInsets.zero,
-                      splashRadius: 20,
-                      icon: const Icon(
-                        Icons.chevron_left,
-                        size: 30,
-                        color: Color(0xFFF7F7F7),
-                      ),
-                      onPressed: () => Navigator.of(context).maybePop(),
-                    ),
-                  ),
-                ),
-                const Positioned(
-                  left: 46,
-                  top: 49,
-                  child: SizedBox(
-                    width: 250,
-                    height: 31,
-                    child: Text(
-                      'Pengaturan',
-                      style: TextStyle(
-                        color: Color(0xFFF7F7F7),
-                        fontSize: 20,
-                        fontFamily: 'Inter',
-                        fontWeight: FontWeight.w700,
+    return AnimatedBuilder(
+      animation: KostaraLocaleService.instance,
+      builder: (context, _) {
+        final locale = KostaraLocaleService.instance;
+        final tr = locale.tr;
+
+        return Scaffold(
+          backgroundColor: _background,
+          body: Center(
+            child: FittedBox(
+              fit: BoxFit.contain,
+              child: Container(
+                width: 428,
+                height: 926,
+                clipBehavior: Clip.antiAlias,
+                decoration: const BoxDecoration(color: _background),
+                child: Stack(
+                  children: [
+                    Positioned(
+                      left: 0,
+                      top: -8,
+                      child: Container(
+                        width: 428,
+                        height: 120,
+                        color: _headerBrown,
                       ),
                     ),
-                  ),
-                ),
-                Positioned(
-                  left: 16,
-                  top: 140,
-                  child: Container(
-                    width: 396,
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      color: _cardBackground,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: _cardBorder),
+                    Positioned(
+                      left: 8,
+                      top: 42,
+                      child: SizedBox(
+                        width: 38,
+                        height: 38,
+                        child: IconButton(
+                          padding: EdgeInsets.zero,
+                          splashRadius: 20,
+                          icon: const Icon(
+                            Icons.chevron_left,
+                            size: 30,
+                            color: Color(0xFFF7F7F7),
+                          ),
+                          onPressed: () => Navigator.of(context).maybePop(),
+                        ),
+                      ),
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _buildSettingItem(
-                          context,
-                          icon: Icons.notifications_outlined,
-                          title: 'Notifikasi',
-                          subtitle: 'Atur pemberitahuan aplikasi',
-                          onTap: () => showKostaraNotificationSettingsSheet(
-                            context: context,
-                            isAdmin: true,
+                    Positioned(
+                      left: 46,
+                      top: 49,
+                      child: SizedBox(
+                        width: 250,
+                        height: 31,
+                        child: Text(
+                          tr('Pengaturan', 'Settings'),
+                          style: const TextStyle(
+                            color: Color(0xFFF7F7F7),
+                            fontSize: 20,
+                            fontFamily: 'Inter',
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
-                        const Divider(height: 24, color: _cardBorder),
-                        _buildSettingItem(
-                          context,
-                          icon: Icons.language_outlined,
-                          title: 'Bahasa',
-                          subtitle: 'Indonesia',
-                          onTap: () {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('Bahasa: Indonesia'),
-                              ),
-                            );
-                          },
-                        ),
-                        const Divider(height: 24, color: _cardBorder),
-                        _buildSettingItem(
-                          context,
-                          icon: Icons.lock_outline,
-                          title: 'Keamanan',
-                          subtitle: 'Ubah atau reset kata sandi akun',
-                          onTap: () => _bukaKeamanan(context),
-                        ),
-                        const Divider(height: 24, color: _cardBorder),
-                        _buildSettingItem(
-                          context,
-                          icon: Icons.info_outline,
-                          title: 'Tentang Aplikasi',
-                          subtitle: 'Versi 1.0.0',
-                          onTap: () {
-                            showAboutDialog(
-                              context: context,
-                              applicationName: 'Kostara',
-                              applicationVersion: '1.0.0',
-                              applicationLegalese:
-                                  '© 2026 KOSTARA — Aplikasi Manajemen Kos',
-                            );
-                          },
-                        ),
-                      ],
+                      ),
                     ),
-                  ),
+                    Positioned(
+                      left: 16,
+                      top: 140,
+                      child: Container(
+                        width: 396,
+                        padding: const EdgeInsets.all(20),
+                        decoration: BoxDecoration(
+                          color: _cardBackground,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: _cardBorder),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _buildSettingItem(
+                              context,
+                              icon: Icons.notifications_outlined,
+                              title: tr('Notifikasi', 'Notifications'),
+                              subtitle: tr(
+                                'Atur pemberitahuan aplikasi',
+                                'Manage app notifications',
+                              ),
+                              onTap: () => showKostaraNotificationSettingsSheet(
+                                context: context,
+                                isAdmin: true,
+                              ),
+                            ),
+                            const Divider(height: 24, color: _cardBorder),
+                            _buildSettingItem(
+                              context,
+                              icon: Icons.language_outlined,
+                              title: tr('Bahasa', 'Language'),
+                              subtitle: locale.displayLabel,
+                              onTap: () =>
+                                  showKostaraLanguagePickerSheet(context),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
-  }
-
-  Future<void> _bukaKeamanan(BuildContext context) async {
-    await showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: _cardBackground,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.password_outlined),
-              title: const Text('Ubah Kata Sandi'),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                _dialogUbahSandi(context);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.email_outlined),
-              title: const Text('Lupa Kata Sandi'),
-              subtitle: const Text('Kirim tautan reset ke email admin'),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                _dialogLupaSandi(context);
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<void> _dialogUbahSandi(BuildContext context) {
-    return showAdminUbahSandiDialog(context);
-  }
-
-  Future<void> _dialogLupaSandi(BuildContext context) {
-    return showAdminLupaSandiDialog(context);
   }
 
   Widget _buildSettingItem(

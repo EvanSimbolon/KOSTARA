@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:belajar_dart/config/app.dart';
 import 'package:belajar_dart/config/app_config.dart';
+import 'package:belajar_dart/config/app_locale.dart';
 import 'package:belajar_dart/config/supabase_config.dart';
 import 'package:belajar_dart/ui/pembayaran/view_models/pembayaran_view_model.dart';
 
@@ -22,6 +23,7 @@ Future<void> main() async {
   }
 
   await initializeDateFormatting('id_ID');
+  await KostaraLocaleService.instance.load();
 
   runApp(
     MultiProvider(

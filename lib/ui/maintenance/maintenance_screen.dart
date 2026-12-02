@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:belajar_dart/ui/core/motion/kostara_motion.dart';
+import 'package:belajar_dart/ui/core/ui/kostara_confirm_dialog.dart';
 
 import '../../data/services/maintenance_service.dart';
 import '../../domain/models/supabase_kamar_model.dart';
@@ -141,41 +142,14 @@ class _MaintenancePageState
   Future<void> _hapusMaintenance(
       String id,
       ) async {
-    final konfirmasi =
-    await showDialog<bool>(
+    final konfirmasi = await showKostaraConfirmDialog(
       context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: const Text(
-            'Hapus Maintenance',
-          ),
-          content: const Text(
-            'Apakah data maintenance ini ingin dihapus?',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () =>
-                  Navigator.pop(
-                    context,
-                    false,
-                  ),
-              child: const Text(
-                'Batal',
-              ),
-            ),
-            ElevatedButton(
-              onPressed: () =>
-                  Navigator.pop(
-                    context,
-                    true,
-                  ),
-              child: const Text(
-                'Hapus',
-              ),
-            ),
-          ],
-        );
-      },
+      title: 'Hapus Jadwal Maintenance?',
+      message:
+          'Data jadwal perawatan ini akan dihapus secara permanen dan tidak dapat dipulihkan.',
+      confirmLabel: 'Hapus',
+      cancelLabel: 'Batal',
+      tone: KostaraDialogTone.destructive,
     );
 
     if (konfirmasi != true) {

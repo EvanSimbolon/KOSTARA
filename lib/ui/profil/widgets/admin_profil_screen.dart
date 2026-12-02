@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 
 import 'package:belajar_dart/data/services/auth_service.dart';
+import 'package:belajar_dart/data/services/notification_service.dart';
 import 'package:belajar_dart/routing/app_routes.dart';
-import 'package:belajar_dart/ui/core/motion/kostara_motion.dart';
-import 'package:belajar_dart/ui/core/themes/app_colors.dart';
-import 'package:belajar_dart/ui/core/ui/common_widgets.dart';
 import 'package:belajar_dart/ui/core/ui/floating_bottom_nav.dart';
+import 'package:belajar_dart/ui/core/ui/kostara_confirm_dialog.dart';
+import 'package:belajar_dart/ui/core/ui/kostara_profile_photo_viewer.dart';
 import 'package:belajar_dart/ui/profil/view_models/profil_view_model.dart';
+import 'package:belajar_dart/ui/profil/widgets/admin_pengaturan_screen.dart';
+import 'package:belajar_dart/ui/profil/widgets/kostara_notification_settings_sheet.dart';
+import 'package:belajar_dart/ui/profil/widgets/kostara_profile_sections.dart';
 
 class ProfilPage extends StatefulWidget {
   const ProfilPage({super.key});
@@ -16,21 +19,34 @@ class ProfilPage extends StatefulWidget {
 }
 
 class _ProfilPageState extends State<ProfilPage> {
-  static const Color _background = Color(0xFFFFF7D4);
-  static const Color _headerBrown = Color(0xFF854836);
-  static const Color _primaryText = Color(0xFF4C3D3D);
-  static const Color _accentText = Color(0xFFC07F00);
-  static const Color _cardBackground = Color(0xFFFFFCF5);
-  static const Color _cardBorder = Color(0xFFDEC8A3);
-  static const Color _avatarBackground = Color(0xFFF3E4D2);
-
   final ProfilViewModel _viewModel = ProfilViewModel();
+  bool _notifAktif = true;
 
   @override
   void initState() {
     super.initState();
     _viewModel.addListener(_onChanged);
     _viewModel.load();
+    _muatStatusNotifikasi();
+  }
+
+  Future<void> _muatStatusNotifikasi() async {
+    final prefs = await NotificationService().getPreferences();
+    if (!mounted) return;
+    setState(() => _notifAktif = prefs.aktif);
+  }
+
+  Future<void> _bukaPengaturanNotifikasi() async {
+    final updated = await showKostaraNotificationSettingsSheet(
+      context: context,
+      isAdmin: true,
+    );
+    if (!mounted) return;
+    if (updated != null) {
+      setState(() => _notifAktif = updated.aktif);
+    } else {
+      await _muatStatusNotifikasi();
+    }
   }
 
   void _onChanged() {
@@ -63,247 +79,140 @@ class _ProfilPageState extends State<ProfilPage> {
     }
   }
 
+  Future<void> _bukaUbahProfil() async {
+    await Navigator.of(context).pushNamed(AppRoutes.ubahProfil);
+    if (mounted) _viewModel.load();
+  }
+
   @override
   Widget build(BuildContext context) {
     final profil = _viewModel.profil;
-    final topPadding = MediaQuery.of(context).padding.top;
     final fotoUrl = profil.fotoUrl?.trim();
     final alamat = (profil.alamat == null || profil.alamat!.trim().isEmpty)
         ? '-'
         : profil.alamat!.trim();
+    final telp = profil.telp.trim().isEmpty ? '-' : profil.telp.trim();
 
     return Scaffold(
-      backgroundColor: _background,
-      body: SingleChildScrollView(
-        child: Stack(
+      backgroundColor: KostaraProfileColors.background,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
           children: [
-            Container(
-              width: double.infinity,
-              height: topPadding + 178,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFFDF871F), _headerBrown],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: const BorderRadius.vertical(
-                  bottom: Radius.circular(28),
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: _headerBrown.withValues(alpha: 0.24),
-                    blurRadius: 12,
-                    offset: const Offset(0, 5),
-                  ),
-                ],
-              ),
-            ),
-            SafeArea(
-              bottom: false,
-              child: Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(8, 8, 16, 0),
-                    child: Row(
-                      children: [
-                        SizedBox(
-                          width: 38,
-                          height: 38,
-                          child: IconButton(
-                            padding: EdgeInsets.zero,
-                            splashRadius: 20,
-                            icon: const Icon(
-                              Icons.chevron_left,
-                              size: 30,
-                              color: Color(0xFFF7F7F7),
-                            ),
-                            onPressed: () => Navigator.of(context).maybePop(),
-                          ),
+            const KostaraProfileHeader(title: 'Profil'),
+            Expanded(
+              child: RefreshIndicator(
+                color: KostaraProfileColors.brandBrown,
+                onRefresh: _viewModel.load,
+                child: SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(20, 6, 20, 28),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      KostaraProfileIdentityCard(
+                        name: profil.nama,
+                        email: profil.email,
+                        roleBadge: 'Admin · Pemilik',
+                        fotoUrl: fotoUrl,
+                        heroTag: (fotoUrl != null && fotoUrl.isNotEmpty)
+                            ? 'profil_admin_avatar'
+                            : null,
+                        errorMessage: _viewModel.errorMessage,
+                        onPhotoTap: () => showKostaraProfilePhotoZoom(
+                          context: context,
+                          imageUrl: fotoUrl,
+                          displayName: profil.nama.isEmpty
+                              ? 'Foto Profil'
+                              : profil.nama,
+                          heroTag: (fotoUrl != null && fotoUrl.isNotEmpty)
+                              ? 'profil_admin_avatar'
+                              : null,
                         ),
-                        const SizedBox(width: 4),
-                        const Text(
-                          'Profil',
-                          style: TextStyle(
-                            color: Color(0xFFF7F7F7),
-                            fontSize: 20,
-                            fontFamily: 'Inter',
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 56),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      alignment: Alignment.topCenter,
-                      children: [
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.fromLTRB(20, 48, 20, 16),
-                          decoration: BoxDecoration(
-                            color: _cardBackground,
-                            borderRadius: BorderRadius.circular(18),
-                            border: Border.all(color: _cardBorder, width: 1.1),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.08),
-                                blurRadius: 12,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Text(
-                                profil.nama,
-                                textAlign: TextAlign.center,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: _primaryText,
-                                  fontSize: 18,
-                                  fontFamily: 'Inter',
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              Center(
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 4,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFFFF0D4),
-                                    borderRadius: BorderRadius.circular(20),
-                                    border: Border.all(
-                                      color: _accentText.withValues(alpha: 0.3),
-                                    ),
-                                  ),
-                                  child: const Text(
-                                    'Admin · Pemilik',
-                                    style: TextStyle(
-                                      color: _accentText,
-                                      fontSize: 11.5,
-                                      fontFamily: 'Inter',
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 18),
-                              const Divider(color: _cardBorder, height: 1),
-                              const SizedBox(height: 12),
-                              _buildInfoRow(
-                                icon: Icons.email_outlined,
-                                label: 'Email',
-                                value: profil.email,
-                              ),
-                              _buildInfoRow(
-                                icon: Icons.phone_outlined,
-                                label: 'No. Telepon',
-                                value: profil.telp,
-                              ),
-                              _buildInfoRow(
-                                icon: Icons.location_on_outlined,
-                                label: 'Alamat',
-                                value: alamat,
-                              ),
-                              if (_viewModel.errorMessage != null)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 8),
-                                  child: Text(
-                                    _viewModel.errorMessage!,
-                                    style: const TextStyle(
-                                      color: redLogout,
-                                      fontSize: 11,
-                                      fontFamily: 'Inter',
-                                    ),
-                                  ),
-                                ),
-                              const SizedBox(height: 12),
-                              const Divider(color: _cardBorder, height: 1),
-                              const SizedBox(height: 4),
-                              _buildMenuRow(
-                                icon: Icons.person_outline,
-                                label: 'Ubah Profil',
-                                onTap: () async {
-                                  await Navigator.of(
-                                    context,
-                                  ).pushNamed(AppRoutes.ubahProfil);
-                                  if (mounted) _viewModel.load();
-                                },
-                              ),
-                              _buildMenuRow(
-                                icon: Icons.settings_outlined,
-                                label: 'Pengaturan',
-                                onTap: () => Navigator.of(
-                                  context,
-                                ).pushNamed(AppRoutes.pengaturan),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Positioned(
-                          top: -38,
-                          child: Container(
-                            width: 76,
-                            height: 76,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: _avatarBackground,
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: _accentText,
-                                width: 2.5,
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.12),
-                                  blurRadius: 8,
-                                  offset: const Offset(0, 3),
-                                ),
-                              ],
-                            ),
-                            child: ClipOval(
-                              child: (fotoUrl == null || fotoUrl.isEmpty)
-                                  ? const Icon(
-                                      Icons.person,
-                                      size: 40,
-                                      color: _accentText,
-                                    )
-                                  : Image.network(
-                                      fotoUrl,
-                                      width: 76,
-                                      height: 76,
-                                      fit: BoxFit.cover,
-                                      errorBuilder: (_, _, _) => const Icon(
-                                        Icons.person,
-                                        size: 40,
-                                        color: _accentText,
-                                      ),
-                                    ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 28),
-                  Center(
-                    child: KostaraPressable(
-                      pressedScale: 0.97,
-                      child: LogoutButton(
-                        onPressed: () => _konfirmasiKeluar(context),
                       ),
-                    ),
+                      const SizedBox(height: 20),
+                      KostaraProfileSection(
+                        title: 'Akun',
+                        items: [
+                          KostaraProfileRowItem(
+                            icon: Icons.account_circle_outlined,
+                            label: 'Kelola Profil',
+                            onTap: _bukaUbahProfil,
+                          ),
+                          KostaraProfileRowItem(
+                            icon: Icons.lock_outline_rounded,
+                            label: 'Ubah Kata Sandi',
+                            onTap: () => showAdminUbahSandiDialog(context),
+                          ),
+                          KostaraProfileRowItem(
+                            icon: Icons.mark_email_read_outlined,
+                            label: 'Lupa Kata Sandi',
+                            onTap: () => showAdminLupaSandiDialog(context),
+                          ),
+                          KostaraProfileRowItem(
+                            icon: Icons.notifications_outlined,
+                            label: 'Notifikasi',
+                            trailingValue: _notifAktif ? 'Aktif' : 'Nonaktif',
+                            onTap: _bukaPengaturanNotifikasi,
+                          ),
+                          KostaraProfileRowItem(
+                            icon: Icons.phone_outlined,
+                            label: 'No. Telepon',
+                            trailingValue: telp,
+                          ),
+                          KostaraProfileRowItem(
+                            icon: Icons.location_on_outlined,
+                            label: 'Alamat',
+                            trailingValue: alamat,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 20),
+                      KostaraProfileSection(
+                        title: 'Preferensi',
+                        items: [
+                          KostaraProfileRowItem(
+                            icon: Icons.translate_rounded,
+                            label: 'Bahasa',
+                            trailingValue: 'Indonesia',
+                            onTap: () {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('Bahasa aplikasi: Indonesia'),
+                                ),
+                              );
+                            },
+                          ),
+                          KostaraProfileRowItem(
+                            icon: Icons.info_outline_rounded,
+                            label: 'Tentang Aplikasi',
+                            trailingValue: 'v1.0.0',
+                            onTap: () {
+                              showAboutDialog(
+                                context: context,
+                                applicationName: 'KOSTARA',
+                                applicationVersion: '1.0.0',
+                                applicationLegalese:
+                                    'Aplikasi manajemen kos untuk pemilik dan penghuni.',
+                              );
+                            },
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 20),
+                      KostaraProfileSection(
+                        items: [
+                          KostaraProfileRowItem(
+                            icon: Icons.logout_rounded,
+                            label: 'Keluar dari Akun',
+                            isDestructive: true,
+                            onTap: () => _konfirmasiKeluar(context),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 24),
-                ],
+                ),
               ),
             ),
           ],
@@ -323,135 +232,27 @@ class _ProfilPageState extends State<ProfilPage> {
     );
   }
 
-  void _konfirmasiKeluar(BuildContext context) {
-    showDialog<void>(
+  Future<void> _konfirmasiKeluar(BuildContext context) async {
+    final yakin = await showKostaraConfirmDialog(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Keluar'),
-        content: const Text('Yakin ingin keluar dari akun?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Batal'),
-          ),
-          TextButton(
-            style: TextButton.styleFrom(foregroundColor: redLogout),
-            onPressed: () async {
-              final navigator = Navigator.of(context);
-              Navigator.pop(dialogContext);
-              try {
-                await const AuthService().logout();
-              } catch (_) {}
-              if (!mounted) return;
-              navigator.pushNamedAndRemoveUntil(
-                AppRoutes.landing,
-                (route) => false,
-              );
-            },
-            child: const Text(
-              'Keluar',
-              style: TextStyle(
-                color: redLogout,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-        ],
-      ),
+      title: 'Keluar dari Akun?',
+      message:
+          'Anda perlu masuk kembali untuk mengakses data kos dan menerima notifikasi.',
+      confirmLabel: 'Keluar',
+      cancelLabel: 'Batal',
+      tone: KostaraDialogTone.destructive,
+      icon: Icons.logout_rounded,
     );
-  }
+    if (yakin != true || !mounted) return;
 
-  Widget _buildInfoRow({
-    required IconData icon,
-    required String label,
-    required String value,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(top: 1),
-            child: Icon(icon, size: 16, color: _primaryText),
-          ),
-          const SizedBox(width: 10),
-          SizedBox(
-            width: 96,
-            child: Text(
-              label,
-              style: const TextStyle(
-                color: _primaryText,
-                fontSize: 13,
-                fontFamily: 'Inter',
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              value,
-              textAlign: TextAlign.right,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: _primaryText,
-                fontSize: 13,
-                fontFamily: 'Inter',
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildMenuRow({
-    required IconData icon,
-    required String label,
-    VoidCallback? onTap,
-  }) {
-    return KostaraPressable(
-      pressedScale: 0.98,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-          child: Row(
-            children: [
-              Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFF0D4),
-                  borderRadius: BorderRadius.circular(9),
-                ),
-                child: Icon(icon, size: 17, color: _headerBrown),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  label,
-                  style: const TextStyle(
-                    color: _primaryText,
-                    fontSize: 13.5,
-                    fontFamily: 'Inter',
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              const Icon(
-                Icons.chevron_right_rounded,
-                size: 22,
-                color: _primaryText,
-              ),
-            ],
-          ),
-        ),
-      ),
+    final navigator = Navigator.of(this.context);
+    try {
+      await const AuthService().logout();
+    } catch (_) {}
+    if (!mounted) return;
+    navigator.pushNamedAndRemoveUntil(
+      AppRoutes.landing,
+      (route) => false,
     );
   }
 }

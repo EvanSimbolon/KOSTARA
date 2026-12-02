@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:belajar_dart/domain/models/penghuni.dart';
 import 'package:belajar_dart/routing/app_routes.dart';
+import 'package:belajar_dart/ui/core/ui/kostara_confirm_dialog.dart';
 import 'package:belajar_dart/ui/penghuni/view_models/penghuni_view_model.dart';
 
 class data_penghuni extends StatelessWidget {
@@ -225,28 +226,14 @@ class _TenantDataScreenState extends State<TenantDataScreen> {
   }
 
   Future<void> _konfirmasiHapusPenghuni(Penghuni tenant) async {
-    final yakin = await showDialog<bool>(
+    final yakin = await showKostaraConfirmDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Hapus Penghuni?'),
-        content: Text(
-          'Penghuni ${tenant.nama} akan dinonaktifkan dan langsung dihapus dari daftar & database.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Batal'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFB3261E),
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Hapus'),
-          ),
-        ],
-      ),
+      title: 'Hapus Penghuni?',
+      message:
+          'Data penghuni ${tenant.nama} akan dinonaktifkan dan dihapus secara permanen dari daftar penghuni.',
+      confirmLabel: 'Hapus',
+      cancelLabel: 'Batal',
+      tone: KostaraDialogTone.destructive,
     );
     if (yakin != true) return;
 

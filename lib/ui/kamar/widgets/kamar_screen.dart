@@ -3,6 +3,7 @@ import 'package:belajar_dart/routing/app_routes.dart';
 
 import 'package:belajar_dart/data/services/kamar_service.dart';
 import 'package:belajar_dart/domain/models/supabase_kamar_model.dart';
+import 'package:belajar_dart/ui/core/ui/kostara_confirm_dialog.dart';
 import 'package:belajar_dart/ui/kamar/edit_kamar_page.dart';
 import 'package:belajar_dart/ui/kamar/tambah_kamar_page.dart';
 import 'package:belajar_dart/ui/kamar/view_models/kamar_view_model.dart';
@@ -98,45 +99,14 @@ class _DataKamarPageState extends State<DataKamarPage> {
       return;
     }
 
-    final konfirmasi = await showDialog<bool>(
+    final konfirmasi = await showKostaraConfirmDialog(
       context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: const Text(
-            'Hapus Kamar?',
-            style: TextStyle(
-              color: Color(0xFF753924),
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          content: Text(
-            'Apakah kamu yakin ingin menghapus kamar ${kamar.nomorKamar}?',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.of(context).pop(false);
-              },
-              child: const Text(
-                'Batal',
-                style: TextStyle(
-                  color: Color(0xFF753924),
-                ),
-              ),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                Navigator.of(context).pop(true);
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFB3261E),
-                foregroundColor: Colors.white,
-              ),
-              child: const Text('Hapus'),
-            ),
-          ],
-        );
-      },
+      title: 'Hapus Kamar ${kamar.nomorKamar}?',
+      message:
+          'Data kamar dan fasilitas terkait akan dihapus secara permanen dan tidak dapat dipulihkan.',
+      confirmLabel: 'Hapus',
+      cancelLabel: 'Batal',
+      tone: KostaraDialogTone.destructive,
     );
 
     if (konfirmasi != true) {

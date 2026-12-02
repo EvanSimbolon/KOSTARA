@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:belajar_dart/config/app.dart';
+import 'package:belajar_dart/data/services/notification_service.dart';
 import 'package:belajar_dart/domain/models/riwayat_pembayaran.dart';
 import 'package:belajar_dart/routing/app_routes.dart';
 import 'package:belajar_dart/ui/core/motion/kostara_motion.dart';
 import 'package:belajar_dart/ui/core/ui/floating_bottom_nav.dart';
+import 'package:belajar_dart/ui/core/ui/kostara_confirm_dialog.dart';
+import 'package:belajar_dart/ui/core/ui/kostara_profile_photo_viewer.dart';
 import 'package:belajar_dart/ui/kalender/widgets/kalender_screen.dart';
 
 void main() {
@@ -128,4 +132,153 @@ void main() {
       const Alignment(1.0, 0),
     );
   });
+
+  testWidgets(
+    'showKostaraProfilePhotoZoom menampilkan pratinjau zoom foto profil dan bisa ditutup',
+    (WidgetTester tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: ElevatedButton(
+                  onPressed: () {
+                    showKostaraProfilePhotoZoom(
+                      context: context,
+                      displayName: 'Budi Santoso',
+                    );
+                  },
+                  child: const Text('Buka Foto'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Buka Foto'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Budi Santoso'), findsOneWidget);
+      expect(find.text('Belum ada foto profil'), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.close_rounded));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Budi Santoso'), findsNothing);
+    },
+  );
+
+  test(
+    'NotificationPreferences menyaring kategori dan tersimpan di SharedPreferences',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final service = NotificationService();
+
+      const custom = NotificationPreferences(
+        aktif: true,
+        pembayaran: true,
+        keluhan: false,
+        pemeliharaan: true,
+      );
+
+      await service.updatePreferences(custom);
+      final reloaded = await service.getPreferences(forceReload: true);
+
+      expect(reloaded.aktif, isTrue);
+      expect(reloaded.pembayaran, isTrue);
+      expect(reloaded.keluhan, isFalse);
+      expect(reloaded.pemeliharaan, isTrue);
+
+      expect(
+        reloaded.shouldDeliver(
+          judul: 'Pengingat Tagihan Kos',
+          pesan: 'Jatuh tempo besok',
+          tagihanId: 't-1',
+        ),
+        isTrue,
+      );
+      expect(
+        reloaded.shouldDeliver(
+          judul: 'Keluhan Baru',
+          pesan: 'Keran air bocor',
+        ),
+        isFalse,
+      );
+      expect(
+        reloaded.shouldDeliver(
+          judul: 'Jadwal Maintenance AC',
+          pesan: 'Servis berkala kamar A01',
+          jadwalPemeliharaanId: 'm-1',
+        ),
+        isTrue,
+      );
+
+      final muted = reloaded.copyWith(aktif: false);
+      expect(
+        muted.shouldDeliver(
+          judul: 'Pengingat Tagihan Kos',
+          pesan: 'Jatuh tempo besok',
+          tagihanId: 't-1',
+        ),
+        isFalse,
+      );
+    },
+  );
+
+  testWidgets(
+    'showKostaraConfirmDialog mengembalikan hasil tombol dan memenuhi touch target >= 48dp',
+    (WidgetTester tester) async {
+      bool? lastResult;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: ElevatedButton(
+                  onPressed: () async {
+                    lastResult = await showKostaraConfirmDialog(
+                      context: context,
+                      title: 'Keluar dari Akun?',
+                      message:
+                          'Anda perlu masuk kembali untuk mengakses data kos.',
+                      confirmLabel: 'Keluar',
+                      cancelLabel: 'Batal',
+                    );
+                  },
+                  child: const Text('Buka Dialog'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      // Uji tombol Batal
+      await tester.tap(find.text('Buka Dialog'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Keluar dari Akun?'), findsOneWidget);
+      expect(
+        tester.getSize(find.widgetWithText(TextButton, 'Batal')).height,
+        greaterThanOrEqualTo(48),
+      );
+      expect(
+        tester.getSize(find.widgetWithText(ElevatedButton, 'Keluar')).height,
+        greaterThanOrEqualTo(48),
+      );
+
+      await tester.tap(find.text('Batal'));
+      await tester.pumpAndSettle();
+      expect(lastResult, isFalse);
+
+      // Uji tombol Keluar
+      await tester.tap(find.text('Buka Dialog'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Keluar'));
+      await tester.pumpAndSettle();
+      expect(lastResult, isTrue);
+    },
+  );
 }

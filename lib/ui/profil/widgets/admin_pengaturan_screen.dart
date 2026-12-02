@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:belajar_dart/data/services/auth_service.dart';
 import 'package:belajar_dart/ui/core/ui/common_widgets.dart';
+import 'package:belajar_dart/ui/profil/widgets/kostara_notification_settings_sheet.dart';
 
 class PengaturanPage extends StatelessWidget {
   const PengaturanPage({super.key});
@@ -89,13 +90,10 @@ class PengaturanPage extends StatelessWidget {
                           icon: Icons.notifications_outlined,
                           title: 'Notifikasi',
                           subtitle: 'Atur pemberitahuan aplikasi',
-                          onTap: () {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('Pengaturan Notifikasi'),
-                              ),
-                            );
-                          },
+                          onTap: () => showKostaraNotificationSettingsSheet(
+                            context: context,
+                            isAdmin: true,
+                          ),
                         ),
                         const Divider(height: 24, color: _cardBorder),
                         _buildSettingItem(
@@ -181,27 +179,12 @@ class PengaturanPage extends StatelessWidget {
     );
   }
 
-  Future<void> _dialogUbahSandi(BuildContext context) async {
-    final hasil = await showDialog<bool>(
-      context: context,
-      builder: (_) => const _DialogUbahSandi(),
-    );
-    if (hasil == true && context.mounted) {
-      showSnack(context, 'Kata sandi berhasil diubah');
-    }
+  Future<void> _dialogUbahSandi(BuildContext context) {
+    return showAdminUbahSandiDialog(context);
   }
 
-  Future<void> _dialogLupaSandi(BuildContext context) async {
-    final hasil = await showDialog<bool>(
-      context: context,
-      builder: (_) => const _DialogLupaSandi(),
-    );
-    if (hasil == true && context.mounted) {
-      showSnack(
-        context,
-        'Tautan reset dikirim. Periksa kotak masuk email.',
-      );
-    }
+  Future<void> _dialogLupaSandi(BuildContext context) {
+    return showAdminLupaSandiDialog(context);
   }
 
   Widget _buildSettingItem(
@@ -257,6 +240,29 @@ class PengaturanPage extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+Future<void> showAdminUbahSandiDialog(BuildContext context) async {
+  final hasil = await showDialog<bool>(
+    context: context,
+    builder: (_) => const _DialogUbahSandi(),
+  );
+  if (hasil == true && context.mounted) {
+    showSnack(context, 'Kata sandi berhasil diubah');
+  }
+}
+
+Future<void> showAdminLupaSandiDialog(BuildContext context) async {
+  final hasil = await showDialog<bool>(
+    context: context,
+    builder: (_) => const _DialogLupaSandi(),
+  );
+  if (hasil == true && context.mounted) {
+    showSnack(
+      context,
+      'Tautan reset dikirim. Periksa kotak masuk email.',
     );
   }
 }

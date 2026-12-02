@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:belajar_dart/data/services/notification_service.dart';
 import 'package:belajar_dart/data/services/token_session_service.dart';
 import 'package:belajar_dart/ui/core/themes/app_colors.dart';
 import 'package:belajar_dart/ui/core/ui/common_widgets.dart';
@@ -16,9 +17,9 @@ class PengaturanScreen extends StatefulWidget {
 
 class _PengaturanScreenState extends State<PengaturanScreen> {
   final ProfilViewModel _viewModel = ProfilViewModel();
-  bool notifPembayaran = true;
-  bool notifKeluhan = true;
-  bool notifPengumuman = false;
+  final NotificationService _notificationService = NotificationService();
+  NotificationPreferences _notifPrefs = const NotificationPreferences();
+  bool _mengirimUji = false;
   bool _infoTerlihat = false;
   bool _memuatInfo = true;
   String? _token;
@@ -38,15 +39,42 @@ class _PengaturanScreenState extends State<PengaturanScreen> {
     try {
       await _viewModel.load();
       final token = await TokenSessionService().baca();
+      final notifPrefs = await _notificationService.getPreferences(
+        forceReload: true,
+      );
       if (!mounted) return;
       setState(() {
         _token = token;
+        _notifPrefs = notifPrefs;
         _memuatInfo = false;
       });
     } catch (_) {
       if (!mounted) return;
       setState(() => _memuatInfo = false);
     }
+  }
+
+  Future<void> _simpanNotifPrefs(NotificationPreferences next) async {
+    setState(() => _notifPrefs = next);
+    await _notificationService.updatePreferences(next);
+  }
+
+  Future<void> _kirimNotifikasiUji() async {
+    setState(() => _mengirimUji = true);
+    final hasil = await _notificationService.kirimNotifikasiUji(isAdmin: false);
+    if (!mounted) return;
+    setState(() => _mengirimUji = false);
+
+    final pesan = switch (hasil) {
+      TestNotificationResult.terkirim =>
+        'Notifikasi uji terkirim ke perangkat Anda.',
+      TestNotificationResult.nonaktifDiAplikasi =>
+        'Aktifkan sakelar notifikasi terlebih dahulu.',
+      TestNotificationResult.izinPerangkatDitolak =>
+        'Izin notifikasi perangkat ditolak. Aktifkan di Pengaturan sistem.',
+      TestNotificationResult.gagal => 'Gagal mengirim notifikasi uji.',
+    };
+    showSnack(context, pesan);
   }
 
   @override
@@ -238,22 +266,42 @@ class _PengaturanScreenState extends State<PengaturanScreen> {
               ),
               const SizedBox(height: 6),
               switchRow(
+                'Aktifkan Notifikasi',
+                'Pemberitahuan real-time & pengingat lokal',
+                _notifPrefs.aktif,
+                (v) => _simpanNotifPrefs(_notifPrefs.copyWith(aktif: v)),
+              ),
+              switchRow(
                 'Pembayaran',
                 'Pengingat tagihan & status bayar',
-                notifPembayaran,
-                (v) => setState(() => notifPembayaran = v),
+                _notifPrefs.pembayaran,
+                (v) => _simpanNotifPrefs(_notifPrefs.copyWith(pembayaran: v)),
               ),
               switchRow(
                 'Keluhan',
                 'Update status keluhan',
-                notifKeluhan,
-                (v) => setState(() => notifKeluhan = v),
+                _notifPrefs.keluhan,
+                (v) => _simpanNotifPrefs(_notifPrefs.copyWith(keluhan: v)),
               ),
               switchRow(
-                'Pengumuman',
-                'Info dari pengelola kost',
-                notifPengumuman,
-                (v) => setState(() => notifPengumuman = v),
+                'Maintenance & Info',
+                'Jadwal perawatan & pengumuman kos',
+                _notifPrefs.pemeliharaan,
+                (v) => _simpanNotifPrefs(_notifPrefs.copyWith(pemeliharaan: v)),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed:
+                      (_mengirimUji || !_notifPrefs.aktif)
+                      ? null
+                      : _kirimNotifikasiUji,
+                  icon: const Icon(Icons.notifications_active_outlined, size: 17),
+                  label: Text(
+                    _mengirimUji ? 'Mengirim...' : 'Kirim Notifikasi Uji',
+                  ),
+                ),
               ),
             ],
           ),

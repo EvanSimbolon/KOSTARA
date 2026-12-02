@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/services/fasilitas_kamar_service.dart';
 import '../../domain/models/jenis_fasilitas_model.dart';
+import '../core/ui/kostara_confirm_dialog.dart';
 import '../core/ui/kostara_form_kit.dart';
 
 class FasilitasKamarPage extends StatefulWidget {
@@ -169,36 +170,14 @@ class _FasilitasKamarPageState extends State<FasilitasKamarPage> {
   }
 
   Future<void> _hapusFasilitas(JenisFasilitasModel item) async {
-    final konfirmasi = await showDialog<bool>(
+    final konfirmasi = await showKostaraConfirmDialog(
       context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text(
-            'Hapus Fasilitas',
-            style: TextStyle(
-              color: Color(0xFF753924),
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          content: Text(
-            'Yakin ingin menghapus "${item.namaFasilitas}" dari daftar fasilitas?',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('Batal'),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFB3261E),
-                foregroundColor: Colors.white,
-              ),
-              child: const Text('Hapus'),
-            ),
-          ],
-        );
-      },
+      title: 'Hapus Fasilitas?',
+      message:
+          'Fasilitas "${item.namaFasilitas}" akan dihapus dari daftar master dan tidak tersedia untuk kamar baru.',
+      confirmLabel: 'Hapus',
+      cancelLabel: 'Batal',
+      tone: KostaraDialogTone.destructive,
     );
 
     if (konfirmasi != true) return;

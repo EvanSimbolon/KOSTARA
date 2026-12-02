@@ -41,6 +41,30 @@ class AppTheme {
         padding: const EdgeInsets.symmetric(vertical: 12),
       ),
     ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: const Color(0xFF854836),
+        textStyle: GoogleFonts.inter(fontWeight: FontWeight.w600),
+      ),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: const Color(0xFFFFFDF9),
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(22),
+        side: const BorderSide(color: Color(0xFFEDE1CC), width: 1),
+      ),
+      titleTextStyle: GoogleFonts.inter(
+        color: const Color(0xFF2B1810),
+        fontSize: 17.5,
+        fontWeight: FontWeight.w800,
+      ),
+      contentTextStyle: GoogleFonts.inter(
+        color: const Color(0xFF5D4D42),
+        fontSize: 13.5,
+        height: 1.45,
+      ),
+    ),
     pageTransitionsTheme: const PageTransitionsTheme(
       builders: {
         TargetPlatform.android: KostaraPageTransitionsBuilder(),

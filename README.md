@@ -1,4 +1,5 @@
 # KOSTARA
+<img width="498" height="852" alt="image" src="https://github.com/user-attachments/assets/e39d371b-0f7c-47cf-832b-3e6575c76494" />
 
 Aplikasi pengelolaan kos berbasis Flutter untuk Owner dan Tenant.
 

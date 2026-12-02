@@ -35,7 +35,7 @@
 
 ## Tentang Proyek
 
-**KOSTARA** adalah aplikasi mobile manajemen rumah kos yang menyatukan pengelolaan operasional pemilik kos dan kebutuhan harian penghuni dalam satu ekosistem real-time. Dibangun dengan arsitektur berlapis (*layered architecture*), antarmuka hangat khas KOSTARA (`#FFF7D4`, `#854836`, `#FFB22C`), animasi *native splash* K-House di Android 12+, serta backend PostgreSQL + Row-Level Security (RLS) melalui **Supabase**.
+**KOSTARA** adalah aplikasi mobile manajemen rumah kos yang menyatukan pengelolaan operasional pemilik kos dan kebutuhan harian penghuni dalam satu ekosistem real-time. Dibangun dengan arsitektur berlapis (*layered architecture*), serta backend PostgreSQL + Row-Level Security (RLS) melalui **Supabase**.
 
 ---
 
@@ -55,11 +55,7 @@
 - **Kalender Interaktif** — Lihat jadwal jatuh tempo pembayaran, jadwal maintenance, dan agenda kos pada satu kalender terpadu.
 - **Kelola Profil & Token Read-Only** — Perbarui data pribadi & foto profil, serta lihat **Token Akses** akun secara aman (*read-only* dengan toggle tampil/sembunyi).
 
-### Pengalaman & Preferensi
-- **Notifikasi Real-time & Terjadwal** — Notifikasi lokal Android yang terhubung ke stream Supabase dengan kontrol izin perangkat serta filter kategori (*Pembayaran & Tagihan*, *Keluhan & Kerusakan*, *Maintenance & Info*).
-- **Dukungan Multibahasa (Indonesia ↔ English)** — Pemilih bahasa persisten (`SharedPreferences`) yang langsung memperbarui antarmuka dan format tanggal tanpa restart.
-- **Profil Minimalis & Zoom Foto** — Pratinjau foto profil layar penuh dengan gestur zoom.
-- **Native Splash Screen K-House** — Animasi vektor asli Android 12+ (`AnimatedVectorDrawable`) dengan jendela emas berirama.
+
 
 ---
 
@@ -71,13 +67,12 @@
 | **Backend & DB** | `supabase_flutter` | Auth, PostgreSQL, Storage, Realtime, Edge Functions |
 | **State Management** | `provider`, `ChangeNotifier` | Reaktivitas ViewModel, preferensi bahasa & notifikasi |
 | **Notifikasi Lokal** | `flutter_local_notifications`, `timezone` | Notifikasi perangkat & pengingat terjadwal (WIB) |
-| **Deep Linking** | `app_links` | Callback OAuth Google (`kostara://login-callback`) & reset sandi (`kostara://reset-password`) |
 | **Media & Penyimpanan** | `image_picker`, `shared_preferences` | Unggah foto profil/kamar/bukti bayar & persistensi lokal |
 | **Tipografi & Format** | `google_fonts`, `intl`, `flutter_dotenv` | Tipografi konsisten, format rupiah/tanggal, konfigurasi `.env` |
 
 ---
 
-## Struktur Proyek
+## Struktur Proyek 
 
 ```text
 KOSTARA/

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:kostara/config/app_locale.dart';
 import 'package:kostara/ui/core/motion/kostara_motion.dart';
 
 /// Membuka penampil foto profil layar penuh yang mendukung cubit (pinch-to-zoom),
@@ -23,7 +24,10 @@ Future<void> showKostaraProfilePhotoZoom({
   return showGeneralDialog<void>(
     context: context,
     barrierDismissible: true,
-    barrierLabel: 'Tutup pratinjau foto profil',
+    barrierLabel: kostaraTr(
+      'Tutup pratinjau foto profil',
+      'Close profile photo preview',
+    ),
     barrierColor: Colors.black.withValues(alpha: 0.90),
     transitionDuration: duration,
     pageBuilder: (_, _, _) => _KostaraProfilePhotoZoomDialog(
@@ -178,14 +182,17 @@ class _KostaraProfilePhotoZoomDialogState
 
   @override
   Widget build(BuildContext context) {
+    final fallbackTitle = context.tr('Foto Profil', 'Profile Photo');
     final title =
         (widget.displayName != null && widget.displayName!.trim().isNotEmpty)
         ? widget.displayName!.trim()
-        : 'Foto Profil';
+        : fallbackTitle;
 
     Widget content;
     if (widget.imageProvider == null) {
-      content = _buildFallbackAvatar(message: 'Belum ada foto profil');
+      content = _buildFallbackAvatar(
+        message: context.tr('Belum ada foto profil', 'No profile photo yet'),
+      );
     } else {
       Widget imageWidget = Image(
         image: widget.imageProvider!,
@@ -199,8 +206,12 @@ class _KostaraProfilePhotoZoomDialogState
             ),
           );
         },
-        errorBuilder: (_, _, _) =>
-            _buildFallbackAvatar(message: 'Gagal memuat foto profil'),
+        errorBuilder: (context, _, _) => _buildFallbackAvatar(
+          message: context.tr(
+            'Gagal memuat foto profil',
+            'Failed to load profile photo',
+          ),
+        ),
       );
 
       if (widget.heroTag != null) {
@@ -319,9 +330,12 @@ class _KostaraProfilePhotoZoomDialogState
                         color: Colors.white.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(999),
                       ),
-                      child: const Text(
-                        'Cubit atau ketuk 2x untuk memperbesar',
-                        style: TextStyle(
+                      child: Text(
+                        context.tr(
+                          'Cubit atau ketuk 2x untuk memperbesar',
+                          'Pinch or double-tap to zoom',
+                        ),
+                        style: const TextStyle(
                           color: Colors.white70,
                           fontSize: 12,
                           fontWeight: FontWeight.w500,

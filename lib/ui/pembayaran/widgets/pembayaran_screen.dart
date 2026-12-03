@@ -3,10 +3,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:kostara/config/app_locale.dart';
 import 'package:kostara/domain/models/pembayaran.dart';
 import 'package:kostara/routing/app_routes.dart';
 import 'package:kostara/ui/core/motion/kostara_motion.dart';
 import 'package:kostara/ui/pembayaran/view_models/pembayaran_view_model.dart';
+import 'package:kostara/utils/formatters.dart';
 
 class DataPembayaranPage extends StatefulWidget {
   const DataPembayaranPage({super.key});
@@ -19,7 +21,7 @@ class _DataPembayaranPageState extends State<DataPembayaranPage> {
   final TextEditingController _searchController = TextEditingController();
   StreamSubscription<List<Map<String, dynamic>>>? _pembayaranSub;
 
-  static const List<String> _namaBulan = [
+  static const List<String> _namaBulanId = [
     'Januari',
     'Februari',
     'Maret',
@@ -33,6 +35,52 @@ class _DataPembayaranPageState extends State<DataPembayaranPage> {
     'November',
     'Desember',
   ];
+
+  static const List<String> _namaBulanEn = [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+  ];
+
+  String _localizeErrorMessage(BuildContext context, String raw) {
+    const prefix = 'Gagal memuat data pembayaran: ';
+    if (raw.startsWith(prefix)) {
+      return context.tr(
+        raw,
+        'Failed to load payment data: ${raw.substring(prefix.length)}',
+      );
+    }
+    return raw;
+  }
+
+  String _formatTanggal(Pembayaran item) {
+    final dt = item.tanggalDateTime;
+    if (dt == null) return item.tanggal;
+    return Formatters.tanggalPanjang(dt);
+  }
+
+  String _formatStatus(BuildContext context, Pembayaran item) {
+    final cleanStatus = item.status.trim().toLowerCase();
+    if (cleanStatus.isEmpty) return '-';
+    return switch (cleanStatus) {
+      'terverifikasi' || 'lunas' => context.tr('Lunas', 'Paid'),
+      'menunggu_verifikasi' => context.tr('Menunggu', 'Pending'),
+      'ditolak' => context.tr('Ditolak', 'Rejected'),
+      'belum_bayar' => context.tr('Belum Bayar', 'Unpaid'),
+      'terlambat' => context.tr('Terlambat', 'Overdue'),
+      'dibayar_sebagian' => context.tr('Dibayar Sebagian', 'Partially Paid'),
+      _ => item.statusFormatted,
+    };
+  }
 
   @override
   void initState() {
@@ -84,6 +132,7 @@ class _DataPembayaranPageState extends State<DataPembayaranPage> {
     final historyList = viewModel.riwayatTerverifikasi;
     final currentYear = DateTime.now().year;
     final years = [currentYear - 1, currentYear, currentYear + 1];
+    final namaBulan = context.isEnglish ? _namaBulanEn : _namaBulanId;
 
     return Scaffold(
       backgroundColor: const Color(0xFFFFF7D4),
@@ -126,9 +175,9 @@ class _DataPembayaranPageState extends State<DataPembayaranPage> {
                           ),
                         ),
                         const SizedBox(width: 12),
-                        const Text(
-                          'Data Pembayaran',
-                          style: TextStyle(
+                        Text(
+                          context.tr('Data Pembayaran', 'Payment Data'),
+                          style: const TextStyle(
                             color: Colors.white,
                             fontSize: 20,
                             fontWeight: FontWeight.bold,
@@ -180,9 +229,12 @@ class _DataPembayaranPageState extends State<DataPembayaranPage> {
                                 fontSize: 13,
                                 color: Colors.black,
                               ),
-                              decoration: const InputDecoration(
-                                hintText: 'Cari Nama / Nomor Kamar',
-                                hintStyle: TextStyle(
+                              decoration: InputDecoration(
+                                hintText: context.tr(
+                                  'Cari Nama / Nomor Kamar',
+                                  'Search Name / Room Number',
+                                ),
+                                hintStyle: const TextStyle(
                                   color: Color(0xFF888888),
                                   fontSize: 13,
                                 ),
@@ -238,7 +290,10 @@ class _DataPembayaranPageState extends State<DataPembayaranPage> {
                                 ),
                               ),
                               child: Text(
-                                viewModel.errorMessage!,
+                                _localizeErrorMessage(
+                                  context,
+                                  viewModel.errorMessage!,
+                                ),
                                 style: const TextStyle(
                                   fontSize: 12,
                                   color: Color(0xFF8C1D18),
@@ -255,10 +310,13 @@ class _DataPembayaranPageState extends State<DataPembayaranPage> {
                                 size: 20,
                               ),
                               const SizedBox(width: 8),
-                              const Expanded(
+                              Expanded(
                                 child: Text(
-                                  'Request Verifikasi Pembayaran',
-                                  style: TextStyle(
+                                  context.tr(
+                                    'Request Verifikasi Pembayaran',
+                                    'Payment Verification Requests',
+                                  ),
+                                  style: const TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.bold,
                                     color: Color(0xFF4A3428),
@@ -277,7 +335,10 @@ class _DataPembayaranPageState extends State<DataPembayaranPage> {
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: Text(
-                                  '${requestList.length} Baru',
+                                  context.tr(
+                                    '${requestList.length} Baru',
+                                    '${requestList.length} New',
+                                  ),
                                   style: const TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.bold,
@@ -298,10 +359,13 @@ class _DataPembayaranPageState extends State<DataPembayaranPage> {
                                   color: const Color(0xFFE2D9C8),
                                 ),
                               ),
-                              child: const Center(
+                              child: Center(
                                 child: Text(
-                                  'Tidak ada request verifikasi pembayaran baru.',
-                                  style: TextStyle(
+                                  context.tr(
+                                    'Tidak ada request verifikasi pembayaran baru.',
+                                    'No new payment verification requests.',
+                                  ),
+                                  style: const TextStyle(
                                     color: Colors.black54,
                                     fontSize: 12,
                                   ),
@@ -309,7 +373,7 @@ class _DataPembayaranPageState extends State<DataPembayaranPage> {
                               ),
                             )
                           else
-                            _buildLedgerListCard(requestList),
+                            _buildLedgerListCard(context, requestList),
 
                           const SizedBox(height: 20),
                           const Divider(color: Color(0xFFDEC9A4), thickness: 1.2),
@@ -324,10 +388,13 @@ class _DataPembayaranPageState extends State<DataPembayaranPage> {
                                 size: 20,
                               ),
                               const SizedBox(width: 8),
-                              const Expanded(
+                              Expanded(
                                 child: Text(
-                                  'Riwayat Terverifikasi',
-                                  style: TextStyle(
+                                  context.tr(
+                                    'Riwayat Terverifikasi',
+                                    'Verified History',
+                                  ),
+                                  style: const TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.bold,
                                     color: Color(0xFF4A3428),
@@ -335,7 +402,10 @@ class _DataPembayaranPageState extends State<DataPembayaranPage> {
                                 ),
                               ),
                               Text(
-                                '${historyList.length} data',
+                                context.tr(
+                                  '${historyList.length} data',
+                                  '${historyList.length} ${historyList.length == 1 ? 'record' : 'records'}',
+                                ),
                                 style: const TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
@@ -378,15 +448,20 @@ class _DataPembayaranPageState extends State<DataPembayaranPage> {
                                         color: Color(0xFF4A3428),
                                       ),
                                       items: [
-                                        const DropdownMenuItem<int?>(
+                                        DropdownMenuItem<int?>(
                                           value: null,
-                                          child: Text('Semua Bulan'),
+                                          child: Text(
+                                            context.tr(
+                                              'Semua Bulan',
+                                              'All Months',
+                                            ),
+                                          ),
                                         ),
                                         ...List.generate(
                                           12,
                                           (i) => DropdownMenuItem<int?>(
                                             value: i + 1,
-                                            child: Text(_namaBulan[i]),
+                                            child: Text(namaBulan[i]),
                                           ),
                                         ),
                                       ],
@@ -460,8 +535,14 @@ class _DataPembayaranPageState extends State<DataPembayaranPage> {
                               child: Center(
                                 child: Text(
                                   viewModel.selectedMonth == null
-                                      ? 'Belum ada pembayaran terverifikasi di tahun ${viewModel.selectedYear}.'
-                                      : 'Tidak ada pembayaran terverifikasi pada ${_namaBulan[viewModel.selectedMonth! - 1]} ${viewModel.selectedYear}.',
+                                      ? context.tr(
+                                          'Belum ada pembayaran terverifikasi di tahun ${viewModel.selectedYear}.',
+                                          'No verified payments in ${viewModel.selectedYear} yet.',
+                                        )
+                                      : context.tr(
+                                          'Tidak ada pembayaran terverifikasi pada ${namaBulan[viewModel.selectedMonth! - 1]} ${viewModel.selectedYear}.',
+                                          'No verified payments in ${namaBulan[viewModel.selectedMonth! - 1]} ${viewModel.selectedYear}.',
+                                        ),
                                   textAlign: TextAlign.center,
                                   style: const TextStyle(
                                     color: Colors.black54,
@@ -471,7 +552,7 @@ class _DataPembayaranPageState extends State<DataPembayaranPage> {
                               ),
                             )
                           else
-                            _buildLedgerListCard(historyList),
+                            _buildLedgerListCard(context, historyList),
                         ],
                       ),
                     ),
@@ -482,7 +563,7 @@ class _DataPembayaranPageState extends State<DataPembayaranPage> {
     );
   }
 
-  Widget _buildLedgerListCard(List<Pembayaran> items) {
+  Widget _buildLedgerListCard(BuildContext context, List<Pembayaran> items) {
     return Container(
       decoration: BoxDecoration(
         color: const Color(0xFFFFFBF3),
@@ -508,7 +589,7 @@ class _DataPembayaranPageState extends State<DataPembayaranPage> {
                   endIndent: 16,
                   color: Color(0xFFF0E2C8),
                 ),
-              _buildLedgerRow(items[i]),
+              _buildLedgerRow(context, items[i]),
             ],
           ],
         ),
@@ -516,7 +597,7 @@ class _DataPembayaranPageState extends State<DataPembayaranPage> {
     );
   }
 
-  Widget _buildLedgerRow(Pembayaran item) {
+  Widget _buildLedgerRow(BuildContext context, Pembayaran item) {
     final bool isDanger = item.status == 'belum_bayar' ||
         item.status == 'terlambat' ||
         item.status == 'ditolak';
@@ -532,6 +613,10 @@ class _DataPembayaranPageState extends State<DataPembayaranPage> {
     final String amountText = isVerified
         ? '+${item.nominalFormatted}'
         : item.nominalFormatted;
+
+    final String displayNama = item.nama == 'Tanpa Nama'
+        ? context.tr('Tanpa Nama', 'Unnamed')
+        : item.nama;
 
     return KostaraPressable(
       pressedScale: 0.985,
@@ -551,7 +636,7 @@ class _DataPembayaranPageState extends State<DataPembayaranPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        item.nama,
+                        displayNama,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -562,7 +647,7 @@ class _DataPembayaranPageState extends State<DataPembayaranPage> {
                       ),
                       const SizedBox(height: 3),
                       Text(
-                        'Kamar ${item.kamar} · ${item.statusFormatted}',
+                        '${context.tr('Kamar', 'Room')} ${item.kamar} · ${_formatStatus(context, item)}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -589,7 +674,7 @@ class _DataPembayaranPageState extends State<DataPembayaranPage> {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      item.tanggalFormatted,
+                      _formatTanggal(item),
                       style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w500,

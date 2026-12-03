@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import 'package:kostara/config/app_locale.dart';
 import 'package:kostara/data/services/undangan_service.dart';
 import 'package:kostara/ui/core/themes/app_theme.dart';
 
@@ -27,7 +28,7 @@ class _FormPenghuniScreenState extends State<FormPenghuniScreen> {
   List<KamarTersedia> _kamarList = const [];
   KamarTersedia? _selectedKamar;
   bool _memuatKamar = true;
-  String? _errorKamar;
+  ({String id, String en})? _errorKamar;
 
   bool _menyimpan = false;
 
@@ -64,17 +65,51 @@ class _FormPenghuniScreenState extends State<FormPenghuniScreen> {
       });
     } on UndanganException catch (e) {
       if (!mounted) return;
+      const prefix =
+          'Gagal memuat daftar kamar kosong. Periksa koneksi dan view '
+          'v_kamar_ketersediaan.';
       setState(() {
-        _errorKamar = e.pesan;
+        _errorKamar = e.pesan.startsWith(prefix)
+            ? (
+                id: e.pesan,
+                en: e.pesan.replaceFirst(
+                  prefix,
+                  'Failed to load available rooms. Check your connection and v_kamar_ketersediaan view.',
+                ),
+              )
+            : (id: e.pesan, en: e.pesan);
         _memuatKamar = false;
       });
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _errorKamar = 'Gagal memuat kamar kosong: $e';
+        _errorKamar = (
+          id: 'Gagal memuat kamar kosong: $e',
+          en: 'Failed to load available rooms: $e',
+        );
         _memuatKamar = false;
       });
     }
+  }
+
+  String _localizeUndanganError(String pesan) {
+    if (pesan == 'Server tidak mengembalikan data undangan yang valid.') {
+      return kostaraTr(
+        pesan,
+        'Server did not return valid invitation data.',
+      );
+    }
+    if (pesan ==
+        'Undangan tersimpan tetapi token tidak diterima. Cek log Edge Function.') {
+      return kostaraTr(
+        pesan,
+        'Invitation was saved, but no token was received. Check Edge Function logs.',
+      );
+    }
+    if (pesan == 'Gagal menghubungi server') {
+      return kostaraTr(pesan, 'Failed to connect to server');
+    }
+    return pesan;
   }
 
   Future<void> _selectDate(BuildContext context) async {
@@ -83,6 +118,12 @@ class _FormPenghuniScreenState extends State<FormPenghuniScreen> {
       initialDate: _tanggalMulai ?? DateTime.now(),
       firstDate: DateTime(2000),
       lastDate: DateTime(2100),
+      helpText: kostaraTr(
+        'Pilih Tanggal Mulai Sewa',
+        'Select Lease Start Date',
+      ),
+      cancelText: kostaraTr('Batal', 'Cancel'),
+      confirmText: kostaraTr('Pilih', 'Select'),
     );
     if (!mounted) return;
     if (picked != null) {
@@ -98,11 +139,21 @@ class _FormPenghuniScreenState extends State<FormPenghuniScreen> {
 
     final kamar = _selectedKamar;
     if (kamar == null) {
-      _tampilkanError('Pilih kamar yang masih kosong terlebih dahulu');
+      _tampilkanError(
+        kostaraTr(
+          'Pilih kamar yang masih kosong terlebih dahulu',
+          'Please select an available room first',
+        ),
+      );
       return;
     }
     if (_tanggalMulai == null) {
-      _tampilkanError('Tanggal mulai sewa wajib dipilih');
+      _tampilkanError(
+        kostaraTr(
+          'Tanggal mulai sewa wajib dipilih',
+          'Lease start date is required',
+        ),
+      );
       return;
     }
 
@@ -126,10 +177,12 @@ class _FormPenghuniScreenState extends State<FormPenghuniScreen> {
       if (!mounted) return;
       Navigator.pop(context, true); // true -> halaman daftar refresh
     } on UndanganException catch (e) {
-      _tampilkanError(e.pesan);
+      _tampilkanError(_localizeUndanganError(e.pesan));
     } catch (e) {
       debugPrint('Tambah penghuni gagal: $e');
-      _tampilkanError('Terjadi kesalahan: $e');
+      _tampilkanError(
+        kostaraTr('Terjadi kesalahan: $e', 'An error occurred: $e'),
+      );
     } finally {
       if (mounted) setState(() => _menyimpan = false);
     }
@@ -152,23 +205,36 @@ class _FormPenghuniScreenState extends State<FormPenghuniScreen> {
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
-        title: const Text('Undangan berhasil dibuat'),
+        title: Text(
+          ctx.tr('Undangan berhasil dibuat', 'Invitation created successfully'),
+        ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Berikan data berikut kepada penghuni:'),
+            Text(
+              ctx.tr(
+                'Berikan data berikut kepada penghuni:',
+                'Share the following details with the tenant:',
+              ),
+            ),
             const SizedBox(height: 12),
-            const Text('Nama', style: TextStyle(fontWeight: FontWeight.bold)),
+            Text(
+              ctx.tr('Nama', 'Name'),
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
             SelectableText(hasil.nama),
             const SizedBox(height: 8),
-            const Text(
-              'Email / No. HP login',
-              style: TextStyle(fontWeight: FontWeight.bold),
+            Text(
+              ctx.tr('Email / No. HP login', 'Login Email / Phone'),
+              style: const TextStyle(fontWeight: FontWeight.bold),
             ),
             SelectableText(hasil.email),
             const SizedBox(height: 8),
-            const Text('Token', style: TextStyle(fontWeight: FontWeight.bold)),
+            Text(
+              ctx.tr('Token', 'Token'),
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
             SelectableText(
               hasil.token,
               style: const TextStyle(
@@ -181,14 +247,17 @@ class _FormPenghuniScreenState extends State<FormPenghuniScreen> {
             if (berlaku != null) ...[
               const SizedBox(height: 8),
               Text(
-                'Berlaku sampai $berlaku',
+                ctx.tr('Berlaku sampai $berlaku', 'Valid until $berlaku'),
                 style: const TextStyle(fontSize: 12, color: Colors.black54),
               ),
             ],
             const SizedBox(height: 8),
-            const Text(
-              'Token hanya ditampilkan sekali ini.',
-              style: TextStyle(fontSize: 12, color: Colors.black54),
+            Text(
+              ctx.tr(
+                'Token hanya ditampilkan sekali ini.',
+                'This token is only shown once.',
+              ),
+              style: const TextStyle(fontSize: 12, color: Colors.black54),
             ),
           ],
         ),
@@ -199,11 +268,11 @@ class _FormPenghuniScreenState extends State<FormPenghuniScreen> {
                 text: 'Email: ${hasil.email}\nToken: ${hasil.token}',
               ),
             ),
-            child: const Text('Salin'),
+            child: Text(ctx.tr('Salin', 'Copy')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Selesai'),
+            child: Text(ctx.tr('Selesai', 'Done')),
           ),
         ],
       ),
@@ -228,9 +297,9 @@ class _FormPenghuniScreenState extends State<FormPenghuniScreen> {
             ),
             onPressed: _menyimpan ? null : () => Navigator.pop(context),
           ),
-          title: const Text(
-            'Tambah Penghuni',
-            style: TextStyle(
+          title: Text(
+            context.tr('Tambah Penghuni', 'Add Tenant'),
+            style: const TextStyle(
               color: AppTheme.primaryDark,
               fontSize: 20,
               fontWeight: FontWeight.bold,
@@ -247,52 +316,75 @@ class _FormPenghuniScreenState extends State<FormPenghuniScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _buildLabel('Nama Lengkap'),
+              _buildLabel(context.tr('Nama Lengkap', 'Full Name')),
               _buildInputField(
                 controller: _namaController,
-                hint: 'Masukkan nama lengkap',
-                validator: (v) =>
-                    (v == null || v.trim().isEmpty) ? 'Nama wajib diisi' : null,
+                hint: context.tr('Masukkan nama lengkap', 'Enter full name'),
+                validator: (v) => (v == null || v.trim().isEmpty)
+                    ? context.tr('Nama wajib diisi', 'Name is required')
+                    : null,
               ),
 
               const SizedBox(height: 16),
-              _buildLabel('No. HP / WhatsApp'),
+              _buildLabel(
+                context.tr('No. HP / WhatsApp', 'Phone / WhatsApp Number'),
+              ),
               _buildInputField(
                 controller: _hpController,
-                hint: 'Masukkan nomor HP',
+                hint: context.tr('Masukkan nomor HP', 'Enter phone number'),
                 keyboardType: TextInputType.phone,
                 validator: (v) {
                   final t = (v ?? '').trim();
-                  if (t.isEmpty) return 'Nomor HP wajib diisi';
+                  if (t.isEmpty) {
+                    return context.tr(
+                      'Nomor HP wajib diisi',
+                      'Phone number is required',
+                    );
+                  }
                   if (!RegExp(r'^[0-9+]{9,15}$').hasMatch(t)) {
-                    return 'Nomor HP tidak valid';
+                    return context.tr(
+                      'Nomor HP tidak valid',
+                      'Invalid phone number',
+                    );
                   }
                   return null;
                 },
               ),
 
               const SizedBox(height: 16),
-              _buildLabel('Email'),
+              _buildLabel(context.tr('Email', 'Email')),
               _buildInputField(
                 controller: _emailController,
-                hint: 'Untuk akun login penghuni',
+                hint: context.tr(
+                  'Untuk akun login penghuni',
+                  'For tenant login account',
+                ),
                 keyboardType: TextInputType.emailAddress,
                 validator: (v) {
                   final t = (v ?? '').trim();
-                  if (t.isEmpty) return 'Email wajib diisi';
+                  if (t.isEmpty) {
+                    return context.tr('Email wajib diisi', 'Email is required');
+                  }
                   if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(t)) {
-                    return 'Format email tidak valid';
+                    return context.tr(
+                      'Format email tidak valid',
+                      'Invalid email format',
+                    );
                   }
                   return null;
                 },
               ),
 
               const SizedBox(height: 16),
-              _buildLabel('Pilih Kamar Kosong'),
-              _buildKamarField(),
+              _buildLabel(
+                context.tr('Pilih Kamar Kosong', 'Select Available Room'),
+              ),
+              _buildKamarField(context),
 
               const SizedBox(height: 16),
-              _buildLabel('Tanggal Mulai Sewa'),
+              _buildLabel(
+                context.tr('Tanggal Mulai Sewa', 'Lease Start Date'),
+              ),
               GestureDetector(
                 onTap: _menyimpan ? null : () => _selectDate(context),
                 child: AbsorbPointer(
@@ -305,14 +397,17 @@ class _FormPenghuniScreenState extends State<FormPenghuniScreen> {
                       size: 22,
                     ),
                     validator: (v) => _tanggalMulai == null
-                        ? 'Tanggal mulai wajib dipilih'
+                        ? context.tr(
+                            'Tanggal mulai wajib dipilih',
+                            'Start date is required',
+                          )
                         : null,
                   ),
                 ),
               ),
 
               const SizedBox(height: 16),
-              _buildLabel('Status Penghuni'),
+              _buildLabel(context.tr('Status Penghuni', 'Tenant Status')),
               Container(
                 decoration: BoxDecoration(
                   color: AppTheme.inputColor,
@@ -320,7 +415,9 @@ class _FormPenghuniScreenState extends State<FormPenghuniScreen> {
                 ),
                 child: SwitchListTile(
                   title: Text(
-                    _aktif ? 'Aktif' : 'Nonaktif',
+                    _aktif
+                        ? context.tr('Aktif', 'Active')
+                        : context.tr('Nonaktif', 'Inactive'),
                     style: const TextStyle(
                       fontSize: 13,
                       color: AppTheme.primaryDark,
@@ -356,9 +453,9 @@ class _FormPenghuniScreenState extends State<FormPenghuniScreen> {
                       onPressed: _menyimpan
                           ? null
                           : () => Navigator.pop(context),
-                      child: const Text(
-                        'Batal',
-                        style: TextStyle(
+                      child: Text(
+                        context.tr('Batal', 'Cancel'),
+                        style: const TextStyle(
                           color: AppTheme.primaryOrange,
                           fontWeight: FontWeight.bold,
                           fontSize: 14,
@@ -389,9 +486,9 @@ class _FormPenghuniScreenState extends State<FormPenghuniScreen> {
                                 color: AppTheme.primaryDark,
                               ),
                             )
-                          : const Text(
-                              'Simpan',
-                              style: TextStyle(
+                          : Text(
+                              context.tr('Simpan', 'Save'),
+                              style: const TextStyle(
                                 color: AppTheme.primaryDark,
                                 fontWeight: FontWeight.bold,
                                 fontSize: 14,
@@ -408,21 +505,21 @@ class _FormPenghuniScreenState extends State<FormPenghuniScreen> {
     );
   }
 
-  Widget _buildKamarField() {
+  Widget _buildKamarField(BuildContext context) {
     if (_memuatKamar) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 14),
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 14),
         child: Row(
           children: [
-            SizedBox(
+            const SizedBox(
               width: 18,
               height: 18,
               child: CircularProgressIndicator(strokeWidth: 2),
             ),
-            SizedBox(width: 12),
+            const SizedBox(width: 12),
             Text(
-              'Memuat kamar kosong...',
-              style: TextStyle(fontSize: 13, color: Colors.black54),
+              context.tr('Memuat kamar kosong...', 'Loading available rooms...'),
+              style: const TextStyle(fontSize: 13, color: Colors.black54),
             ),
           ],
         ),
@@ -434,13 +531,13 @@ class _FormPenghuniScreenState extends State<FormPenghuniScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            _errorKamar!,
+            context.tr(_errorKamar!.id, _errorKamar!.en),
             style: TextStyle(fontSize: 12, color: Colors.red.shade700),
           ),
           TextButton.icon(
             onPressed: _menyimpan ? null : _muatKamar,
             icon: const Icon(Icons.refresh, size: 18),
-            label: const Text('Muat ulang'),
+            label: Text(context.tr('Muat ulang', 'Reload')),
           ),
         ],
       );
@@ -450,14 +547,17 @@ class _FormPenghuniScreenState extends State<FormPenghuniScreen> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Tidak ada kamar kosong saat ini.',
-            style: TextStyle(fontSize: 13, color: Colors.black54),
+          Text(
+            context.tr(
+              'Tidak ada kamar kosong saat ini.',
+              'No available rooms at the moment.',
+            ),
+            style: const TextStyle(fontSize: 13, color: Colors.black54),
           ),
           TextButton.icon(
             onPressed: _menyimpan ? null : _muatKamar,
             icon: const Icon(Icons.refresh, size: 18),
-            label: const Text('Muat ulang'),
+            label: Text(context.tr('Muat ulang', 'Reload')),
           ),
         ],
       );
@@ -492,7 +592,7 @@ class _FormPenghuniScreenState extends State<FormPenghuniScreen> {
           fontFamily: 'Inter',
         ),
         decoration: InputDecoration(
-          hintText: 'Pilih kamar',
+          hintText: context.tr('Pilih kamar', 'Select room'),
           hintStyle: const TextStyle(fontSize: 13, color: Colors.grey),
           filled: true,
           fillColor: AppTheme.inputColor,
@@ -512,7 +612,9 @@ class _FormPenghuniScreenState extends State<FormPenghuniScreen> {
               : '${kamar.nomorKamar} • $tipe • ${rupiah.format(kamar.hargaSewaBulanan)}';
           return DropdownMenuItem(value: kamar.id, child: Text(label));
         }).toList(),
-        validator: (v) => v == null ? 'Kamar wajib dipilih' : null,
+        validator: (v) => v == null
+            ? context.tr('Kamar wajib dipilih', 'Room is required')
+            : null,
         onChanged: _menyimpan
             ? null
             : (id) {

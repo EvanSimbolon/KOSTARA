@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:kostara/config/app_locale.dart';
 import 'package:kostara/data/services/supabase_service.dart';
 import 'package:kostara/routing/app_routes.dart';
 import 'package:kostara/ui/core/motion/kostara_motion.dart';
@@ -8,9 +9,26 @@ import 'package:kostara/ui/core/ui/floating_bottom_nav.dart';
 import 'package:kostara/ui/core/ui/kostara_notification_button.dart';
 import 'package:kostara/utils/formatters.dart';
 
+enum _BillSubtitleKind {
+  noActiveBill,
+  waitingVerification,
+  paidThisMonth,
+  dueDate,
+  paidOrNoBill,
+}
+
+enum _PayScheduleTitleKind {
+  none,
+  nextBill,
+  waitingVerification,
+  paid,
+  paymentDue,
+  roomRentDue,
+}
+
 class _TenantNotifItem {
-  final String title;
-  final String subtitle;
+  final String Function(BuildContext context) titleBuilder;
+  final String Function(BuildContext context) subtitleBuilder;
   final IconData icon;
   final Color iconBg;
   final Color iconColor;
@@ -19,8 +37,8 @@ class _TenantNotifItem {
   final String? notifId;
 
   const _TenantNotifItem({
-    required this.title,
-    required this.subtitle,
+    required this.titleBuilder,
+    required this.subtitleBuilder,
     required this.icon,
     required this.iconBg,
     required this.iconColor,
@@ -31,8 +49,8 @@ class _TenantNotifItem {
 
   _TenantNotifItem copyWith({bool? isUnread}) {
     return _TenantNotifItem(
-      title: title,
-      subtitle: subtitle,
+      titleBuilder: titleBuilder,
+      subtitleBuilder: subtitleBuilder,
       icon: icon,
       iconBg: iconBg,
       iconColor: iconColor,
@@ -61,24 +79,28 @@ class _DashboardPageState extends State<DashboardPage> {
 
   int _selectedIndex = 0;
 
-  String _namaPenghuni = 'Penghuni';
+  String? _namaPenghuni;
   String _nominalTagihan = 'Rp 0';
-  String _jatuhTempoText = 'Tidak ada tagihan aktif';
+  _BillSubtitleKind _billSubtitleKind = _BillSubtitleKind.noActiveBill;
+  DateTime? _billDueDate;
   bool _sudahDibayarPeriodeIni = false;
   String? _statusPembayaranPeriodeIni;
-  String? _infoTagihanSelanjutnya;
+  DateTime? _nextBillDate;
   String _nomorKamar = '-';
   List<String> _fasilitasChips = const [];
   String? _fotoKamarUrl;
-  String _statusSewa = 'Aktif';
+  String _statusSewaRaw = 'aktif';
 
-  String _jadwalBayarDate = '-';
-  String _jadwalBayarTitle = 'Belum ada jatuh tempo';
-  String _jadwalMaintDate = '-';
-  String _jadwalMaintTitle = 'Belum ada jadwal maintenance';
+  DateTime? _jadwalBayarDateValue;
+  bool _jadwalBayarDateIsMonthYear = false;
+  _PayScheduleTitleKind _jadwalBayarTitleKind = _PayScheduleTitleKind.none;
+  DateTime? _jadwalMaintDateValue;
+  String? _jadwalMaintJenis;
+  String? _jadwalMaintKamar;
 
-  String _aktivitasTitle = 'Belum ada laporan keluhan';
-  String _aktivitasDate = '-';
+  bool _hasAktivitas = false;
+  String? _aktivitasTitleRaw;
+  DateTime? _aktivitasDateValue;
   String? _aktivitasStatus;
 
   List<_TenantNotifItem> _daftarNotifikasi = const [];
@@ -170,14 +192,96 @@ class _DashboardPageState extends State<DashboardPage> {
     return candidate;
   }
 
-  String _formatStatusKeluhan(String? status) {
+  String _formatStatusKeluhan(BuildContext context, String? status) {
     return switch (status) {
-      'diproses' => 'Sedang Diproses',
-      'selesai' => 'Selesai',
-      'ditolak' => 'Ditolak',
-      'dilaporkan' => 'Dilaporkan',
-      _ => status ?? 'Dilaporkan',
+      'diproses' => context.tr('Sedang Diproses', 'In Progress'),
+      'selesai' => context.tr('Selesai', 'Completed'),
+      'ditolak' => context.tr('Ditolak', 'Rejected'),
+      'dilaporkan' => context.tr('Dilaporkan', 'Reported'),
+      _ => status ?? context.tr('Dilaporkan', 'Reported'),
     };
+  }
+
+  String _resolveBillSubtitle(BuildContext context) {
+    return switch (_billSubtitleKind) {
+      _BillSubtitleKind.noActiveBill => context.tr(
+        'Tidak ada tagihan aktif',
+        'No active bills',
+      ),
+      _BillSubtitleKind.waitingVerification => context.tr(
+        'Status: Menunggu Verifikasi Pemilik',
+        'Status: Awaiting Owner Verification',
+      ),
+      _BillSubtitleKind.paidThisMonth => context.tr(
+        'Status: Tagihan Bulan Ini Lunas',
+        'Status: This Month\'s Bill Paid',
+      ),
+      _BillSubtitleKind.dueDate =>
+        _billDueDate == null
+            ? context.tr('Jatuh Tempo: -', 'Due Date: -')
+            : context.tr(
+                'Jatuh Tempo: ${Formatters.tanggalPanjang(_billDueDate!)}',
+                'Due Date: ${Formatters.tanggalPanjang(_billDueDate!)}',
+              ),
+      _BillSubtitleKind.paidOrNoBill => context.tr(
+        'Status: Lunas / Belum ada tagihan',
+        'Status: Paid / No bills yet',
+      ),
+    };
+  }
+
+  String _resolvePayScheduleTitle(BuildContext context) {
+    return switch (_jadwalBayarTitleKind) {
+      _PayScheduleTitleKind.none => context.tr(
+        'Belum ada jatuh tempo',
+        'No due date yet',
+      ),
+      _PayScheduleTitleKind.nextBill => context.tr(
+        'Tagihan Berikutnya',
+        'Next Bill',
+      ),
+      _PayScheduleTitleKind.waitingVerification => context.tr(
+        'Menunggu Verifikasi Pembayaran',
+        'Pending Payment Verification',
+      ),
+      _PayScheduleTitleKind.paid => context.tr('Tagihan Lunas', 'Bill Paid'),
+      _PayScheduleTitleKind.paymentDue => context.tr(
+        'Jatuh Tempo Pembayaran',
+        'Payment Due Date',
+      ),
+      _PayScheduleTitleKind.roomRentDue => context.tr(
+        'Jatuh Tempo Sewa Kamar $_nomorKamar',
+        'Rent Due for Room $_nomorKamar',
+      ),
+    };
+  }
+
+  String _resolvePayScheduleDate() {
+    if (_jadwalBayarDateValue == null) return '-';
+    return _jadwalBayarDateIsMonthYear
+        ? Formatters.bulanTahun(_jadwalBayarDateValue!)
+        : Formatters.tanggalPanjang(_jadwalBayarDateValue!);
+  }
+
+  String _resolveMaintScheduleTitle(BuildContext context) {
+    if (_jadwalMaintJenis == null) {
+      return context.tr(
+        'Belum ada jadwal maintenance',
+        'No maintenance scheduled',
+      );
+    }
+    if (_jadwalMaintKamar != null) {
+      return context.tr(
+        '$_jadwalMaintJenis • Kamar $_jadwalMaintKamar',
+        '$_jadwalMaintJenis • Room $_jadwalMaintKamar',
+      );
+    }
+    return _jadwalMaintJenis!;
+  }
+
+  String _resolveMaintScheduleDate() {
+    if (_jadwalMaintDateValue == null) return '-';
+    return Formatters.tanggalPanjang(_jadwalMaintDateValue!);
   }
 
   Future<void> _muatDataDashboard() async {
@@ -232,14 +336,16 @@ class _DashboardPageState extends State<DashboardPage> {
       String nomorKamar = '-';
       List<String> fasilitasChips = const [];
       String? fotoKamarUrl;
-      String statusSewa = 'Aktif';
+      String statusSewaRaw = 'aktif';
       String nominalTagihan = 'Rp 0';
-      String jatuhTempoText = 'Tidak ada tagihan aktif';
+      _BillSubtitleKind billSubtitleKind = _BillSubtitleKind.noActiveBill;
+      DateTime? billDueDate;
       bool sudahDibayarPeriodeIni = false;
       String? statusPembayaranPeriodeIni;
-      String? infoTagihanSelanjutnya;
-      String jadwalBayarDate = '-';
-      String jadwalBayarTitle = 'Belum ada jatuh tempo';
+      DateTime? nextBillDate;
+      DateTime? jadwalBayarDateValue;
+      bool jadwalBayarDateIsMonthYear = false;
+      _PayScheduleTitleKind jadwalBayarTitleKind = _PayScheduleTitleKind.none;
       String? kosId;
 
       final List<_TenantNotifItem> notifikasiList = [];
@@ -259,7 +365,7 @@ class _DashboardPageState extends State<DashboardPage> {
 
         for (final row in notifRows) {
           final id = row['id']?.toString();
-          final judul = row['judul']?.toString().trim() ?? 'Notifikasi KOSTARA';
+          final judul = row['judul']?.toString().trim() ?? '';
           final pesan = row['pesan']?.toString().trim() ?? '';
           final status = row['status']?.toString();
           final isUnread = status != 'dibaca';
@@ -305,15 +411,24 @@ class _DashboardPageState extends State<DashboardPage> {
           }
 
           final tgl = Formatters.parseDate(row['dibuat_pada']);
-          final subtitle = [
-            if (pesan.isNotEmpty) pesan,
-            if (tgl != null) Formatters.tanggalPanjang(tgl),
-          ].join(' • ');
 
           notifikasiList.add(
             _TenantNotifItem(
-              title: judul,
-              subtitle: subtitle.isNotEmpty ? subtitle : 'Info dari pemilik kos',
+              titleBuilder: (ctx) => judul.isNotEmpty
+                  ? judul
+                  : ctx.tr('Notifikasi KOSTARA', 'KOSTARA Notification'),
+              subtitleBuilder: (ctx) {
+                final parts = [
+                  if (pesan.isNotEmpty) pesan,
+                  if (tgl != null) Formatters.tanggalPanjang(tgl),
+                ];
+                return parts.isNotEmpty
+                    ? parts.join(' • ')
+                    : ctx.tr(
+                        'Info dari pemilik kos',
+                        'Info from boarding house owner',
+                      );
+              },
               icon: icon,
               iconBg: iconBg,
               iconColor: iconColor,
@@ -329,9 +444,7 @@ class _DashboardPageState extends State<DashboardPage> {
 
       if (penyewaan != null) {
         final penyewaanId = penyewaan['id']?.toString();
-        statusSewa = penyewaan['status'] == 'menunggu_mulai'
-            ? 'Menunggu'
-            : 'Aktif';
+        statusSewaRaw = penyewaan['status']?.toString() ?? 'aktif';
         final kamar = penyewaan['kamar'] as Map<String, dynamic>?;
         nomorKamar = kamar?['nomor_kamar']?.toString() ?? '-';
         fotoKamarUrl = kamar?['foto_url']?.toString();
@@ -399,9 +512,10 @@ class _DashboardPageState extends State<DashboardPage> {
               sudahDibayarPeriodeIni = true;
               statusPembayaranPeriodeIni = payStatus;
               nominalTagihan = 'Rp 0';
-              jatuhTempoText = payStatus == 'menunggu_verifikasi'
-                  ? 'Status: Menunggu Verifikasi Pemilik'
-                  : 'Status: Tagihan Bulan Ini Lunas';
+              billSubtitleKind = payStatus == 'menunggu_verifikasi'
+                  ? _BillSubtitleKind.waitingVerification
+                  : _BillSubtitleKind.paidThisMonth;
+              billDueDate = null;
 
               final nextDate = _hitungTanggalTagihanSelanjutnya(
                 periodeMulai: periodeMulai,
@@ -409,26 +523,30 @@ class _DashboardPageState extends State<DashboardPage> {
                 tanggalMulaiSewa: tanggalMulaiSewa,
               );
               if (nextDate != null) {
-                infoTagihanSelanjutnya =
-                    'Tagihan selanjutnya: ${Formatters.tanggalPanjang(nextDate)}';
-                jadwalBayarDate = Formatters.tanggalPanjang(nextDate);
-                jadwalBayarTitle = 'Tagihan Berikutnya';
+                nextBillDate = nextDate;
+                jadwalBayarDateValue = nextDate;
+                jadwalBayarDateIsMonthYear = false;
+                jadwalBayarTitleKind = _PayScheduleTitleKind.nextBill;
               } else {
-                infoTagihanSelanjutnya = null;
-                jadwalBayarDate = jt == null
-                    ? '-'
-                    : Formatters.tanggalPanjang(jt);
-                jadwalBayarTitle = payStatus == 'menunggu_verifikasi'
-                    ? 'Menunggu Verifikasi Pembayaran'
-                    : 'Tagihan Lunas';
+                nextBillDate = null;
+                jadwalBayarDateValue = jt;
+                jadwalBayarDateIsMonthYear = false;
+                jadwalBayarTitleKind = payStatus == 'menunggu_verifikasi'
+                    ? _PayScheduleTitleKind.waitingVerification
+                    : _PayScheduleTitleKind.paid;
               }
 
               if (payStatus == 'menunggu_verifikasi') {
                 notifikasiList.add(
                   _TenantNotifItem(
-                    title: 'Pembayaran Menunggu Verifikasi',
-                    subtitle:
-                        '$nominalAsli • Bukti pembayaran sedang diperiksa pemilik kos',
+                    titleBuilder: (ctx) => ctx.tr(
+                      'Pembayaran Menunggu Verifikasi',
+                      'Payment Pending Verification',
+                    ),
+                    subtitleBuilder: (ctx) => ctx.tr(
+                      '$nominalAsli • Bukti pembayaran sedang diperiksa pemilik kos',
+                      '$nominalAsli • Payment proof is being reviewed by the owner',
+                    ),
                     icon: Icons.hourglass_top_rounded,
                     iconBg: const Color(0xFFFFF0C2),
                     iconColor: const Color(0xFFB55D00),
@@ -439,8 +557,14 @@ class _DashboardPageState extends State<DashboardPage> {
               } else {
                 notifikasiList.add(
                   _TenantNotifItem(
-                    title: 'Pembayaran Terverifikasi',
-                    subtitle: '$nominalAsli • Tagihan periode ini telah lunas',
+                    titleBuilder: (ctx) => ctx.tr(
+                      'Pembayaran Terverifikasi',
+                      'Payment Verified',
+                    ),
+                    subtitleBuilder: (ctx) => ctx.tr(
+                      '$nominalAsli • Tagihan periode ini telah lunas',
+                      '$nominalAsli • This period\'s bill is paid',
+                    ),
                     icon: Icons.check_circle_rounded,
                     iconBg: const Color(0xFFDCE9D4),
                     iconColor: const Color(0xFF2E6B3E),
@@ -454,20 +578,28 @@ class _DashboardPageState extends State<DashboardPage> {
                   ? 'ditolak'
                   : 'belum_bayar';
               nominalTagihan = nominalAsli;
-              jatuhTempoText = jt == null
-                  ? 'Jatuh Tempo: -'
-                  : 'Jatuh Tempo: ${Formatters.tanggalPanjang(jt)}';
-              infoTagihanSelanjutnya = null;
-              jadwalBayarDate = jt == null ? '-' : Formatters.tanggalPanjang(jt);
-              jadwalBayarTitle = 'Jatuh Tempo Pembayaran';
+              billSubtitleKind = _BillSubtitleKind.dueDate;
+              billDueDate = jt;
+              nextBillDate = null;
+              jadwalBayarDateValue = jt;
+              jadwalBayarDateIsMonthYear = false;
+              jadwalBayarTitleKind = _PayScheduleTitleKind.paymentDue;
 
               if (payStatus == 'ditolak') {
                 notifikasiList.add(
                   _TenantNotifItem(
-                    title: 'Pembayaran Ditolak',
-                    subtitle: payCatatan != null && payCatatan.isNotEmpty
-                        ? 'Alasan: $payCatatan • Ketuk untuk kirim ulang bukti'
-                        : 'Bukti pembayaran ditolak pemilik kos • Ketuk untuk kirim ulang',
+                    titleBuilder: (ctx) =>
+                        ctx.tr('Pembayaran Ditolak', 'Payment Rejected'),
+                    subtitleBuilder: (ctx) =>
+                        payCatatan != null && payCatatan.isNotEmpty
+                        ? ctx.tr(
+                            'Alasan: $payCatatan • Ketuk untuk kirim ulang bukti',
+                            'Reason: $payCatatan • Tap to resubmit proof',
+                          )
+                        : ctx.tr(
+                            'Bukti pembayaran ditolak pemilik kos • Ketuk untuk kirim ulang',
+                            'Payment proof was rejected by the owner • Tap to resubmit',
+                          ),
                     icon: Icons.error_outline_rounded,
                     iconBg: const Color(0xFFFFE3E1),
                     iconColor: const Color(0xFFC64A4A),
@@ -478,10 +610,18 @@ class _DashboardPageState extends State<DashboardPage> {
               } else {
                 notifikasiList.add(
                   _TenantNotifItem(
-                    title: statusTagihan == 'terlambat'
-                        ? 'Tagihan Terlambat'
-                        : 'Tagihan Belum Dibayar',
-                    subtitle: '$nominalAsli • $jatuhTempoText',
+                    titleBuilder: (ctx) => statusTagihan == 'terlambat'
+                        ? ctx.tr('Tagihan Terlambat', 'Overdue Bill')
+                        : ctx.tr('Tagihan Belum Dibayar', 'Unpaid Bill'),
+                    subtitleBuilder: (ctx) {
+                      final jtStr = jt == null
+                          ? ctx.tr('Jatuh Tempo: -', 'Due Date: -')
+                          : ctx.tr(
+                              'Jatuh Tempo: ${Formatters.tanggalPanjang(jt)}',
+                              'Due Date: ${Formatters.tanggalPanjang(jt)}',
+                            );
+                      return '$nominalAsli • $jtStr';
+                    },
                     icon: Icons.receipt_long_rounded,
                     iconBg: const Color(0xFFFFE3E1),
                     iconColor: const Color(0xFFC64A4A),
@@ -511,7 +651,6 @@ class _DashboardPageState extends State<DashboardPage> {
             if (tagihanLunas != null) {
               final pm = Formatters.parseDate(tagihanLunas['periode_mulai']);
               final ps = Formatters.parseDate(tagihanLunas['periode_selesai']);
-              final periodeLabel = pm != null ? Formatters.bulanTahun(pm) : '';
               final nextDate = _hitungTanggalTagihanSelanjutnya(
                 periodeMulai: pm,
                 periodeSelesai: ps,
@@ -521,24 +660,35 @@ class _DashboardPageState extends State<DashboardPage> {
               sudahDibayarPeriodeIni = true;
               statusPembayaranPeriodeIni = 'lunas';
               nominalTagihan = 'Rp 0';
-              jatuhTempoText = 'Status: Tagihan Bulan Ini Lunas';
+              billSubtitleKind = _BillSubtitleKind.paidThisMonth;
+              billDueDate = null;
               if (nextDate != null) {
-                infoTagihanSelanjutnya =
-                    'Tagihan selanjutnya: ${Formatters.tanggalPanjang(nextDate)}';
-                jadwalBayarDate = Formatters.tanggalPanjang(nextDate);
-                jadwalBayarTitle = 'Tagihan Berikutnya';
+                nextBillDate = nextDate;
+                jadwalBayarDateValue = nextDate;
+                jadwalBayarDateIsMonthYear = false;
+                jadwalBayarTitleKind = _PayScheduleTitleKind.nextBill;
               } else {
-                infoTagihanSelanjutnya = null;
-                jadwalBayarDate = pm == null ? '-' : Formatters.bulanTahun(pm);
-                jadwalBayarTitle = 'Tagihan Lunas';
+                nextBillDate = null;
+                jadwalBayarDateValue = pm;
+                jadwalBayarDateIsMonthYear = true;
+                jadwalBayarTitleKind = _PayScheduleTitleKind.paid;
               }
 
               notifikasiList.add(
                 _TenantNotifItem(
-                  title: 'Pembayaran Terverifikasi',
-                  subtitle: periodeLabel.isNotEmpty
-                      ? 'Tagihan $periodeLabel sudah lunas'
-                      : 'Tagihan periode ini sudah lunas',
+                  titleBuilder: (ctx) => ctx.tr(
+                    'Pembayaran Terverifikasi',
+                    'Payment Verified',
+                  ),
+                  subtitleBuilder: (ctx) => pm != null
+                      ? ctx.tr(
+                          'Tagihan ${Formatters.bulanTahun(pm)} sudah lunas',
+                          'Bill for ${Formatters.bulanTahun(pm)} is paid',
+                        )
+                      : ctx.tr(
+                          'Tagihan periode ini sudah lunas',
+                          'This period\'s bill is paid',
+                        ),
                   icon: Icons.check_circle_rounded,
                   iconBg: const Color(0xFFDCE9D4),
                   iconColor: const Color(0xFF2E6B3E),
@@ -551,19 +701,22 @@ class _DashboardPageState extends State<DashboardPage> {
               );
               sudahDibayarPeriodeIni = false;
               statusPembayaranPeriodeIni = 'belum_bayar';
-              infoTagihanSelanjutnya = null;
+              nextBillDate = null;
               nominalTagihan = Formatters.rupiah(hargaSewa);
 
               if (tanggalMulaiSewa != null) {
                 final due1Month = _tambahBulan(tanggalMulaiSewa, 1);
-                jatuhTempoText =
-                    'Jatuh Tempo: ${Formatters.tanggalPanjang(due1Month)}';
-                jadwalBayarDate = Formatters.tanggalPanjang(due1Month);
-                jadwalBayarTitle = 'Jatuh Tempo Sewa Kamar $nomorKamar';
+                billSubtitleKind = _BillSubtitleKind.dueDate;
+                billDueDate = due1Month;
+                jadwalBayarDateValue = due1Month;
+                jadwalBayarDateIsMonthYear = false;
+                jadwalBayarTitleKind = _PayScheduleTitleKind.roomRentDue;
               } else {
-                jatuhTempoText = 'Status: Lunas / Belum ada tagihan';
-                jadwalBayarDate = '-';
-                jadwalBayarTitle = 'Belum ada jatuh tempo';
+                billSubtitleKind = _BillSubtitleKind.paidOrNoBill;
+                billDueDate = null;
+                jadwalBayarDateValue = null;
+                jadwalBayarDateIsMonthYear = false;
+                jadwalBayarTitleKind = _PayScheduleTitleKind.none;
               }
             }
           }
@@ -571,8 +724,9 @@ class _DashboardPageState extends State<DashboardPage> {
       }
 
       // 4. Maintenance terdekat khusus untuk kos_id milik penghuni (strict isolation)
-      String jadwalMaintDate = '-';
-      String jadwalMaintTitle = 'Belum ada jadwal maintenance';
+      DateTime? jadwalMaintDateValue;
+      String? jadwalMaintJenis;
+      String? jadwalMaintKamar;
       if (kosId != null && kosId.isNotEmpty) {
         try {
           final todayIso = DateTime.now().toIso8601String().split('T').first;
@@ -596,20 +750,27 @@ class _DashboardPageState extends State<DashboardPage> {
               final jenis = m['jenis_perawatan']?.toString() ?? 'Maintenance';
               final catatan = m['catatan']?.toString().trim();
               final teknisi = m['teknisi']?.toString().trim();
-              final tglText = tgl == null ? '-' : Formatters.tanggalPanjang(tgl);
-
-              final detailParts = <String>[
-                tglText,
-                if (catatan != null && catatan.isNotEmpty) catatan,
-                if (teknisi != null && teknisi.isNotEmpty) 'Teknisi: $teknisi',
-              ];
 
               notifikasiList.add(
                 _TenantNotifItem(
-                  title: km != null
-                      ? 'Maintenance: $jenis (Kamar $km)'
+                  titleBuilder: (ctx) => km != null
+                      ? ctx.tr(
+                          'Maintenance: $jenis (Kamar $km)',
+                          'Maintenance: $jenis (Room $km)',
+                        )
                       : 'Maintenance: $jenis',
-                  subtitle: detailParts.join(' • '),
+                  subtitleBuilder: (ctx) {
+                    final tglText = tgl == null
+                        ? '-'
+                        : Formatters.tanggalPanjang(tgl);
+                    final detailParts = <String>[
+                      tglText,
+                      if (catatan != null && catatan.isNotEmpty) catatan,
+                      if (teknisi != null && teknisi.isNotEmpty)
+                        ctx.tr('Teknisi: $teknisi', 'Technician: $teknisi'),
+                    ];
+                    return detailParts.join(' • ');
+                  },
                   icon: Icons.handyman_rounded,
                   iconBg: const Color(0xFFDCE9D4),
                   iconColor: const Color(0xFF2E6B3E),
@@ -636,12 +797,13 @@ class _DashboardPageState extends State<DashboardPage> {
           }
 
           if (primaryMaint != null) {
-            final tgl = Formatters.parseDate(primaryMaint['tanggal_perawatan']);
-            final km = (primaryMaint['kamar'] as Map?)?['nomor_kamar']?.toString();
-            final jenis =
+            jadwalMaintDateValue = Formatters.parseDate(
+              primaryMaint['tanggal_perawatan'],
+            );
+            jadwalMaintKamar = (primaryMaint['kamar'] as Map?)?['nomor_kamar']
+                ?.toString();
+            jadwalMaintJenis =
                 primaryMaint['jenis_perawatan']?.toString() ?? 'Maintenance';
-            jadwalMaintDate = tgl == null ? '-' : Formatters.tanggalPanjang(tgl);
-            jadwalMaintTitle = km != null ? '$jenis • Kamar $km' : jenis;
           }
         } catch (e) {
           debugPrint('Dashboard maintenance fetch: $e');
@@ -649,8 +811,9 @@ class _DashboardPageState extends State<DashboardPage> {
       }
 
       // 5. Aktivitas terbaru & notifikasi update status keluhan penghuni
-      String aktivitasTitle = 'Belum ada laporan keluhan';
-      String aktivitasDate = '-';
+      bool hasAktivitas = false;
+      String? aktivitasTitleRaw;
+      DateTime? aktivitasDateValue;
       String? aktivitasStatus;
       try {
         final keluhanRows = await client
@@ -661,18 +824,16 @@ class _DashboardPageState extends State<DashboardPage> {
             .limit(3);
 
         if (keluhanRows.isNotEmpty) {
+          hasAktivitas = true;
           final latest = keluhanRows.first;
-          final tgl = Formatters.parseDate(latest['dilaporkan_pada']);
-          aktivitasTitle = latest['judul']?.toString() ?? 'Laporan Keluhan';
-          aktivitasDate = tgl == null ? '-' : Formatters.tanggalPanjang(tgl);
+          aktivitasTitleRaw = latest['judul']?.toString().trim();
+          aktivitasDateValue = Formatters.parseDate(latest['dilaporkan_pada']);
           aktivitasStatus = latest['status']?.toString();
 
           for (final k in keluhanRows) {
-            final kJudul = k['judul']?.toString() ?? 'Laporan Keluhan';
+            final kJudulRaw = k['judul']?.toString().trim();
             final kStatus = k['status']?.toString();
             final kTgl = Formatters.parseDate(k['dilaporkan_pada']);
-            final kTglStr = kTgl == null ? '' : Formatters.tanggalPanjang(kTgl);
-            final statusLabel = _formatStatusKeluhan(kStatus);
 
             final Color kBg;
             final Color kColor;
@@ -689,10 +850,21 @@ class _DashboardPageState extends State<DashboardPage> {
 
             notifikasiList.add(
               _TenantNotifItem(
-                title: 'Keluhan: $kJudul',
-                subtitle: kTglStr.isNotEmpty
-                    ? 'Status: $statusLabel • $kTglStr'
-                    : 'Status: $statusLabel',
+                titleBuilder: (ctx) {
+                  final titleText = (kJudulRaw != null && kJudulRaw.isNotEmpty)
+                      ? kJudulRaw
+                      : ctx.tr('Laporan Keluhan', 'Complaint Report');
+                  return ctx.tr('Keluhan: $titleText', 'Complaint: $titleText');
+                },
+                subtitleBuilder: (ctx) {
+                  final kTglStr = kTgl == null
+                      ? ''
+                      : Formatters.tanggalPanjang(kTgl);
+                  final statusLabel = _formatStatusKeluhan(ctx, kStatus);
+                  return kTglStr.isNotEmpty
+                      ? 'Status: $statusLabel • $kTglStr'
+                      : 'Status: $statusLabel';
+                },
                 icon: Icons.report_problem_rounded,
                 iconBg: kBg,
                 iconColor: kColor,
@@ -710,22 +882,26 @@ class _DashboardPageState extends State<DashboardPage> {
 
       if (!mounted) return;
       setState(() {
-        _namaPenghuni = nama.isNotEmpty ? nama.split(' ').first : 'Penghuni';
+        _namaPenghuni = nama.isNotEmpty ? nama.split(' ').first : null;
         _nominalTagihan = nominalTagihan;
-        _jatuhTempoText = jatuhTempoText;
+        _billSubtitleKind = billSubtitleKind;
+        _billDueDate = billDueDate;
         _sudahDibayarPeriodeIni = sudahDibayarPeriodeIni;
         _statusPembayaranPeriodeIni = statusPembayaranPeriodeIni;
-        _infoTagihanSelanjutnya = infoTagihanSelanjutnya;
+        _nextBillDate = nextBillDate;
         _nomorKamar = nomorKamar;
         _fasilitasChips = fasilitasChips;
         _fotoKamarUrl = fotoKamarUrl;
-        _statusSewa = statusSewa;
-        _jadwalBayarDate = jadwalBayarDate;
-        _jadwalBayarTitle = jadwalBayarTitle;
-        _jadwalMaintDate = jadwalMaintDate;
-        _jadwalMaintTitle = jadwalMaintTitle;
-        _aktivitasTitle = aktivitasTitle;
-        _aktivitasDate = aktivitasDate;
+        _statusSewaRaw = statusSewaRaw;
+        _jadwalBayarDateValue = jadwalBayarDateValue;
+        _jadwalBayarDateIsMonthYear = jadwalBayarDateIsMonthYear;
+        _jadwalBayarTitleKind = jadwalBayarTitleKind;
+        _jadwalMaintDateValue = jadwalMaintDateValue;
+        _jadwalMaintJenis = jadwalMaintJenis;
+        _jadwalMaintKamar = jadwalMaintKamar;
+        _hasAktivitas = hasAktivitas;
+        _aktivitasTitleRaw = aktivitasTitleRaw;
+        _aktivitasDateValue = aktivitasDateValue;
         _aktivitasStatus = aktivitasStatus;
         _daftarNotifikasi = notifikasiList;
         _unreadDbNotifIds = unreadDbIds;
@@ -811,9 +987,9 @@ class _DashboardPageState extends State<DashboardPage> {
                     color: Color(0xFF854836),
                   ),
                   const SizedBox(width: 8),
-                  const Text(
-                    'Notifikasi Penghuni',
-                    style: TextStyle(
+                  Text(
+                    ctx.tr('Notifikasi Penghuni', 'Tenant Notifications'),
+                    style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
                       color: Color(0xFF4A3427),
@@ -831,7 +1007,10 @@ class _DashboardPageState extends State<DashboardPage> {
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(
-                        '${_daftarNotifikasi.length} Info',
+                        ctx.tr(
+                          '${_daftarNotifikasi.length} Info',
+                          '${_daftarNotifikasi.length} Updates',
+                        ),
                         style: const TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
@@ -843,12 +1022,18 @@ class _DashboardPageState extends State<DashboardPage> {
               ),
               const SizedBox(height: 12),
               if (_daftarNotifikasi.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 16),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
                   child: Center(
                     child: Text(
-                      'Belum ada notifikasi saat ini.',
-                      style: TextStyle(color: Colors.black54, fontSize: 13),
+                      ctx.tr(
+                        'Belum ada notifikasi saat ini.',
+                        'No notifications at the moment.',
+                      ),
+                      style: const TextStyle(
+                        color: Colors.black54,
+                        fontSize: 13,
+                      ),
                     ),
                   ),
                 )
@@ -872,7 +1057,7 @@ class _DashboardPageState extends State<DashboardPage> {
                           ),
                         ),
                         title: Text(
-                          item.title,
+                          item.titleBuilder(ctx),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
@@ -882,7 +1067,7 @@ class _DashboardPageState extends State<DashboardPage> {
                           ),
                         ),
                         subtitle: Text(
-                          item.subtitle,
+                          item.subtitleBuilder(ctx),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(fontSize: 11),
@@ -909,6 +1094,12 @@ class _DashboardPageState extends State<DashboardPage> {
 
   @override
   Widget build(BuildContext context) {
+    final displayName = _namaPenghuni ?? context.tr('Penghuni', 'Tenant');
+    final jadwalBayarDate = _resolvePayScheduleDate();
+    final jadwalBayarTitle = _resolvePayScheduleTitle(context);
+    final jadwalMaintDate = _resolveMaintScheduleDate();
+    final jadwalMaintTitle = _resolveMaintScheduleTitle(context);
+
     return Scaffold(
       backgroundColor: _background,
       body: SafeArea(
@@ -929,7 +1120,10 @@ class _DashboardPageState extends State<DashboardPage> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Halo, $_namaPenghuni',
+                            context.tr(
+                              'Halo, $displayName',
+                              'Hello, $displayName',
+                            ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
@@ -940,9 +1134,12 @@ class _DashboardPageState extends State<DashboardPage> {
                             ),
                           ),
                           const SizedBox(height: 2),
-                          const Text(
-                            'Selamat datang kembali di KOSTARA',
-                            style: TextStyle(
+                          Text(
+                            context.tr(
+                              'Selamat datang kembali di KOSTARA',
+                              'Welcome back to KOSTARA',
+                            ),
+                            style: const TextStyle(
                               color: _mutedText,
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
@@ -966,25 +1163,25 @@ class _DashboardPageState extends State<DashboardPage> {
                 const SizedBox(height: 22),
 
                 // Bagian Kamar Saya
-                const Text(
-                  'Kamar Saya',
-                  style: TextStyle(
+                Text(
+                  context.tr('Kamar Saya', 'My Room'),
+                  style: const TextStyle(
                     color: _primaryText,
                     fontSize: 18,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
                 const SizedBox(height: 10),
-                _buildRoomCard(),
+                _buildRoomCard(context),
 
                 const SizedBox(height: 22),
 
                 // Bagian Jadwal Terdekat
                 Row(
                   children: [
-                    const Text(
-                      'Jadwal Terdekat',
-                      style: TextStyle(
+                    Text(
+                      context.tr('Jadwal Terdekat', 'Upcoming Schedule'),
+                      style: const TextStyle(
                         color: _primaryText,
                         fontSize: 18,
                         fontWeight: FontWeight.w800,
@@ -999,9 +1196,9 @@ class _DashboardPageState extends State<DashboardPage> {
                         padding: EdgeInsets.zero,
                         minimumSize: const Size(0, 28),
                       ),
-                      child: const Text(
-                        'Lihat Kalender',
-                        style: TextStyle(
+                      child: Text(
+                        context.tr('Lihat Kalender', 'View Calendar'),
+                        style: const TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
                         ),
@@ -1014,17 +1211,27 @@ class _DashboardPageState extends State<DashboardPage> {
                   icon: Icons.receipt_long_rounded,
                   iconBg: const Color(0xFFFFE7E5),
                   iconColor: const Color(0xFFC64A4A),
-                  title: 'Tagihan Sewa Kos',
-                  subtitle: _jadwalBayarTitle,
+                  title: context.tr('Tagihan Sewa Kos', 'Rent Bill'),
+                  subtitle: jadwalBayarTitle,
                   trailingValue: _nominalTagihan,
                   metaIcon: Icons.meeting_room_outlined,
-                  metaLabel: 'Kamar $_nomorKamar',
+                  metaLabel: context.tr(
+                    'Kamar $_nomorKamar',
+                    'Room $_nomorKamar',
+                  ),
+                  statusKey: _sudahDibayarPeriodeIni
+                      ? (_statusPembayaranPeriodeIni == 'menunggu_verifikasi'
+                            ? 'menunggu'
+                            : 'lunas')
+                      : (jadwalBayarDate == '-' ? 'belum_ada' : 'aktif'),
                   statusLabel: _sudahDibayarPeriodeIni
                       ? (_statusPembayaranPeriodeIni == 'menunggu_verifikasi'
-                            ? 'Menunggu'
-                            : 'Lunas')
-                      : (_jadwalBayarDate == '-' ? 'Belum Ada' : 'Aktif'),
-                  date: _jadwalBayarDate,
+                            ? context.tr('Menunggu', 'Pending')
+                            : context.tr('Lunas', 'Paid'))
+                      : (jadwalBayarDate == '-'
+                            ? context.tr('Belum Ada', 'None')
+                            : context.tr('Aktif', 'Active')),
+                  date: jadwalBayarDate,
                   onTap: () =>
                       Navigator.of(context).pushNamed(AppRoutes.kalender),
                 ),
@@ -1033,15 +1240,19 @@ class _DashboardPageState extends State<DashboardPage> {
                   icon: Icons.handyman_rounded,
                   iconBg: const Color(0xFFE3F2E6),
                   iconColor: const Color(0xFF2E6B3E),
-                  title: 'Perawatan Kamar',
-                  subtitle: _jadwalMaintTitle,
-                  trailingValue: 'Kamar $_nomorKamar',
+                  title: context.tr('Perawatan Kamar', 'Room Maintenance'),
+                  subtitle: jadwalMaintTitle,
+                  trailingValue: context.tr(
+                    'Kamar $_nomorKamar',
+                    'Room $_nomorKamar',
+                  ),
                   metaIcon: Icons.build_outlined,
-                  metaLabel: 'Maintenance',
-                  statusLabel: _jadwalMaintDate == '-'
-                      ? 'Belum Ada'
-                      : 'Terjadwal',
-                  date: _jadwalMaintDate,
+                  metaLabel: context.tr('Maintenance', 'Maintenance'),
+                  statusKey: jadwalMaintDate == '-' ? 'belum_ada' : 'terjadwal',
+                  statusLabel: jadwalMaintDate == '-'
+                      ? context.tr('Belum Ada', 'None')
+                      : context.tr('Terjadwal', 'Scheduled'),
+                  date: jadwalMaintDate,
                   onTap: () =>
                       Navigator.of(context).pushNamed(AppRoutes.kalender),
                 ),
@@ -1049,9 +1260,9 @@ class _DashboardPageState extends State<DashboardPage> {
                 const SizedBox(height: 22),
 
                 // Bagian Aktivitas Terbaru
-                const Text(
-                  'Aktivitas Terbaru',
-                  style: TextStyle(
+                Text(
+                  context.tr('Aktivitas Terbaru', 'Recent Activity'),
+                  style: const TextStyle(
                     color: _primaryText,
                     fontSize: 18,
                     fontWeight: FontWeight.w800,
@@ -1066,12 +1277,27 @@ class _DashboardPageState extends State<DashboardPage> {
       ),
       bottomNavigationBar: FloatingBottomNav(
         selectedIndex: _selectedIndex,
-        items: const [
-          FloatingNavItem(icon: Icons.home_rounded, label: 'Beranda'),
-          FloatingNavItem(icon: Icons.calendar_month_rounded, label: 'Kalender'),
-          FloatingNavItem(icon: Icons.report_problem_rounded, label: 'Keluhan'),
-          FloatingNavItem(icon: Icons.history_rounded, label: 'Riwayat'),
-          FloatingNavItem(icon: Icons.person_rounded, label: 'Profil'),
+        items: [
+          FloatingNavItem(
+            icon: Icons.home_rounded,
+            label: context.tr('Beranda', 'Home'),
+          ),
+          FloatingNavItem(
+            icon: Icons.calendar_month_rounded,
+            label: context.tr('Kalender', 'Calendar'),
+          ),
+          FloatingNavItem(
+            icon: Icons.report_problem_rounded,
+            label: context.tr('Keluhan', 'Complaints'),
+          ),
+          FloatingNavItem(
+            icon: Icons.history_rounded,
+            label: context.tr('Riwayat', 'History'),
+          ),
+          FloatingNavItem(
+            icon: Icons.person_rounded,
+            label: context.tr('Profil', 'Profile'),
+          ),
         ],
         onTap: (index) async {
           setState(() => _selectedIndex = index);
@@ -1099,6 +1325,14 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 
   Widget _buildBillCard(BuildContext context) {
+    final jatuhTempoText = _resolveBillSubtitle(context);
+    final infoTagihanSelanjutnya = _nextBillDate != null
+        ? context.tr(
+            'Tagihan selanjutnya: ${Formatters.tanggalPanjang(_nextBillDate!)}',
+            'Next bill: ${Formatters.tanggalPanjang(_nextBillDate!)}',
+          )
+        : null;
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
@@ -1122,12 +1356,12 @@ class _DashboardPageState extends State<DashboardPage> {
         children: [
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Tagihan Bulan Ini',
+                  context.tr('Tagihan Bulan Ini', 'This Month\'s Bill'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
+                  style: const TextStyle(
                     color: Colors.white70,
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
@@ -1145,7 +1379,7 @@ class _DashboardPageState extends State<DashboardPage> {
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
-                  'Kamar $_nomorKamar',
+                  context.tr('Kamar $_nomorKamar', 'Room $_nomorKamar'),
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 11,
@@ -1182,7 +1416,7 @@ class _DashboardPageState extends State<DashboardPage> {
               ],
               Expanded(
                 child: Text(
-                  _jatuhTempoText,
+                  jatuhTempoText,
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 12,
@@ -1192,7 +1426,7 @@ class _DashboardPageState extends State<DashboardPage> {
               ),
             ],
           ),
-          if (_sudahDibayarPeriodeIni && _infoTagihanSelanjutnya != null) ...[
+          if (_sudahDibayarPeriodeIni && infoTagihanSelanjutnya != null) ...[
             const SizedBox(height: 10),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
@@ -1214,7 +1448,7 @@ class _DashboardPageState extends State<DashboardPage> {
                   const SizedBox(width: 8),
                   Flexible(
                     child: Text(
-                      _infoTagihanSelanjutnya!,
+                      infoTagihanSelanjutnya,
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 12,
@@ -1238,19 +1472,22 @@ class _DashboardPageState extends State<DashboardPage> {
                   color: Colors.white.withValues(alpha: 0.3),
                 ),
               ),
-              child: const Row(
+              child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
+                  const Icon(
                     Icons.error_outline_rounded,
                     size: 16,
                     color: Colors.white,
                   ),
-                  SizedBox(width: 8),
+                  const SizedBox(width: 8),
                   Flexible(
                     child: Text(
-                      'Pembayaran ditolak — silakan bayar ulang',
-                      style: TextStyle(
+                      context.tr(
+                        'Pembayaran ditolak — silakan bayar ulang',
+                        'Payment rejected — please pay again',
+                      ),
+                      style: const TextStyle(
                         color: Colors.white,
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -1291,8 +1528,11 @@ class _DashboardPageState extends State<DashboardPage> {
                 ),
                 label: Text(
                   _sudahDibayarPeriodeIni
-                      ? 'Lihat History Pembayaran'
-                      : 'Bayar Sekarang',
+                      ? context.tr(
+                          'Lihat History Pembayaran',
+                          'View Payment History',
+                        )
+                      : context.tr('Bayar Sekarang', 'Pay Now'),
                   style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.bold,
@@ -1306,7 +1546,11 @@ class _DashboardPageState extends State<DashboardPage> {
     );
   }
 
-  Widget _buildRoomCard() {
+  Widget _buildRoomCard(BuildContext context) {
+    final statusSewaLabel = _statusSewaRaw == 'menunggu_mulai'
+        ? context.tr('Menunggu', 'Pending')
+        : context.tr('Aktif', 'Active');
+
     return Container(
       decoration: BoxDecoration(
         color: _cardBackground,
@@ -1353,7 +1597,7 @@ class _DashboardPageState extends State<DashboardPage> {
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
-                    _statusSewa,
+                    statusSewaLabel,
                     style: const TextStyle(
                       color: _activeBadgeText,
                       fontSize: 11,
@@ -1370,7 +1614,7 @@ class _DashboardPageState extends State<DashboardPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Kamar $_nomorKamar',
+                  context.tr('Kamar $_nomorKamar', 'Room $_nomorKamar'),
                   style: const TextStyle(
                     color: Color(0xFF382017),
                     fontSize: 16,
@@ -1379,9 +1623,12 @@ class _DashboardPageState extends State<DashboardPage> {
                 ),
                 const SizedBox(height: 8),
                 if (_fasilitasChips.isEmpty)
-                  const Text(
-                    'Belum ada fasilitas terdaftar',
-                    style: TextStyle(color: _mutedText, fontSize: 12),
+                  Text(
+                    context.tr(
+                      'Belum ada fasilitas terdaftar',
+                      'No facilities listed yet',
+                    ),
+                    style: const TextStyle(color: _mutedText, fontSize: 12),
                   )
                 else
                   Wrap(
@@ -1502,11 +1749,12 @@ class _DashboardPageState extends State<DashboardPage> {
     required String trailingValue,
     required IconData metaIcon,
     required String metaLabel,
+    required String statusKey,
     required String statusLabel,
     required String date,
     required VoidCallback onTap,
   }) {
-    final pill = _statusPillPalette(statusLabel);
+    final pill = _statusPillPalette(statusKey);
 
     return KostaraPressable(
       pressedScale: 0.98,
@@ -1659,17 +1907,33 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 
   Widget _buildActivityCard(BuildContext context) {
+    final aktivitasTitle = !_hasAktivitas
+        ? context.tr('Belum ada laporan keluhan', 'No complaint reports yet')
+        : ((_aktivitasTitleRaw != null && _aktivitasTitleRaw!.isNotEmpty)
+              ? _aktivitasTitleRaw!
+              : context.tr('Laporan Keluhan', 'Complaint Report'));
+    final aktivitasDate = _aktivitasDateValue == null
+        ? '-'
+        : Formatters.tanggalPanjang(_aktivitasDateValue!);
+    final aktivitasStatusLabel = _aktivitasStatus == null
+        ? context.tr('Belum Ada', 'None')
+        : _formatStatusKeluhan(context, _aktivitasStatus);
+
     return _buildScheduleCard(
       icon: Icons.report_problem_rounded,
       iconBg: const Color(0xFFFFF0C8),
       iconColor: const Color(0xFFB54F00),
-      title: _aktivitasTitle,
-      subtitle: 'Laporan keluhan penghuni',
-      trailingValue: 'Kamar $_nomorKamar',
+      title: aktivitasTitle,
+      subtitle: context.tr(
+        'Laporan keluhan penghuni',
+        'Tenant complaint report',
+      ),
+      trailingValue: context.tr('Kamar $_nomorKamar', 'Room $_nomorKamar'),
       metaIcon: Icons.assignment_outlined,
-      metaLabel: 'Keluhan',
-      statusLabel: _aktivitasStatus ?? 'Belum Ada',
-      date: _aktivitasDate,
+      metaLabel: context.tr('Keluhan', 'Complaint'),
+      statusKey: _aktivitasStatus ?? 'belum_ada',
+      statusLabel: aktivitasStatusLabel,
+      date: aktivitasDate,
       onTap: () async {
         await Navigator.of(context).pushNamed(AppRoutes.tenantKeluhan);
         if (mounted) _muatDataDashboard();

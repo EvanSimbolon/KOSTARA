@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:kostara/config/app_locale.dart';
 import 'package:kostara/domain/models/riwayat_pembayaran.dart';
 import 'package:kostara/ui/core/motion/kostara_motion.dart';
 import 'package:kostara/ui/core/themes/app_colors.dart';
@@ -19,6 +20,25 @@ class _RiwayatPembayaranScreenState extends State<RiwayatPembayaranScreen> {
   final RiwayatPembayaranViewModel _viewModel = RiwayatPembayaranViewModel();
 
   final filters = const ['Semua', 'Menunggu', 'Berhasil'];
+
+  String _filterLabel(BuildContext context, String key) {
+    return switch (key) {
+      'Semua' => context.tr('Semua', 'All'),
+      'Menunggu' => context.tr('Menunggu', 'Pending'),
+      'Berhasil' => context.tr('Berhasil', 'Success'),
+      _ => key,
+    };
+  }
+
+  String _localizeErrorMessage(BuildContext context, String raw) {
+    if (raw == 'Gagal memuat riwayat pembayaran.') {
+      return context.tr(
+        'Gagal memuat riwayat pembayaran.',
+        'Failed to load payment history.',
+      );
+    }
+    return raw;
+  }
 
   @override
   void initState() {
@@ -43,7 +63,10 @@ class _RiwayatPembayaranScreenState extends State<RiwayatPembayaranScreen> {
     final data = _viewModel.hasil;
     return Column(
       children: [
-        PageHeader('Riwayat Pembayaran', onBack: widget.onBack),
+        PageHeader(
+          context.tr('Riwayat Pembayaran', 'Payment History'),
+          onBack: widget.onBack,
+        ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Container(
@@ -62,16 +85,22 @@ class _RiwayatPembayaranScreenState extends State<RiwayatPembayaranScreen> {
             child: TextField(
               onChanged: _viewModel.cari,
               style: const TextStyle(fontSize: 13, color: Color(0xFF2B1810)),
-              decoration: const InputDecoration(
-                prefixIcon: Icon(
+              decoration: InputDecoration(
+                prefixIcon: const Icon(
                   Icons.search_rounded,
                   color: Color(0xFF6B5A4E),
                   size: 20,
                 ),
-                hintText: 'Cari Bulan Pembayaran',
-                hintStyle: TextStyle(fontSize: 12.5, color: Color(0xFF8A7C6B)),
+                hintText: context.tr(
+                  'Cari Bulan Pembayaran',
+                  'Search Payment Month',
+                ),
+                hintStyle: const TextStyle(
+                  fontSize: 12.5,
+                  color: Color(0xFF8A7C6B),
+                ),
                 border: InputBorder.none,
-                contentPadding: EdgeInsets.symmetric(vertical: 13),
+                contentPadding: const EdgeInsets.symmetric(vertical: 13),
               ),
             ),
           ),
@@ -105,7 +134,7 @@ class _RiwayatPembayaranScreenState extends State<RiwayatPembayaranScreen> {
                         ),
                         alignment: Alignment.center,
                         child: Text(
-                          f,
+                          _filterLabel(context, f),
                           style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w600,
@@ -136,7 +165,10 @@ class _RiwayatPembayaranScreenState extends State<RiwayatPembayaranScreen> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          _viewModel.errorMessage!,
+                          _localizeErrorMessage(
+                            context,
+                            _viewModel.errorMessage!,
+                          ),
                           textAlign: TextAlign.center,
                           style: const TextStyle(
                             fontSize: 12,
@@ -146,7 +178,7 @@ class _RiwayatPembayaranScreenState extends State<RiwayatPembayaranScreen> {
                         const SizedBox(height: 10),
                         ElevatedButton(
                           onPressed: _viewModel.load,
-                          child: const Text('Coba Lagi'),
+                          child: Text(context.tr('Coba Lagi', 'Try Again')),
                         ),
                       ],
                     ),
@@ -159,12 +191,15 @@ class _RiwayatPembayaranScreenState extends State<RiwayatPembayaranScreen> {
                   child: data.isEmpty
                       ? ListView(
                           physics: const AlwaysScrollableScrollPhysics(),
-                          children: const [
-                            SizedBox(height: 100),
+                          children: [
+                            const SizedBox(height: 100),
                             Center(
                               child: Text(
-                                'Belum ada riwayat pembayaran',
-                                style: TextStyle(
+                                context.tr(
+                                  'Belum ada riwayat pembayaran',
+                                  'No payment history yet',
+                                ),
+                                style: const TextStyle(
                                   fontSize: 13,
                                   color: Color(0xFF8A7C6B),
                                 ),
@@ -223,6 +258,21 @@ class RiwayatCard extends StatelessWidget {
   final RiwayatPembayaran p;
   const RiwayatCard(this.p, {super.key});
 
+  static const Map<String, String> _idToEnMonths = {
+    'Januari': 'January',
+    'Februari': 'February',
+    'Maret': 'March',
+    'April': 'April',
+    'Mei': 'May',
+    'Juni': 'June',
+    'Juli': 'July',
+    'Agustus': 'August',
+    'September': 'September',
+    'Oktober': 'October',
+    'November': 'November',
+    'Desember': 'December',
+  };
+
   Color _nominalColor() {
     if (p.berhasil) return const Color(0xFF1F8A4C);
     final lower = p.status.trim().toLowerCase();
@@ -239,9 +289,39 @@ class RiwayatCard extends StatelessWidget {
     return p.nominal;
   }
 
+  String _localizedStatus(BuildContext context) {
+    final raw = p.status.trim();
+    return switch (raw.toLowerCase()) {
+      'berhasil' => context.tr('Berhasil', 'Success'),
+      'terverifikasi' => context.tr('Terverifikasi', 'Verified'),
+      'menunggu' => context.tr('Menunggu', 'Pending'),
+      'menunggu verifikasi' =>
+        context.tr('Menunggu Verifikasi', 'Pending Verification'),
+      'ditolak' => context.tr('Ditolak', 'Rejected'),
+      _ => raw,
+    };
+  }
+
+  String _localizeMonthText(BuildContext context, String input) {
+    final toEnglish = context.isEnglish;
+    var result = input;
+    for (final entry in _idToEnMonths.entries) {
+      if (toEnglish) {
+        result = result.replaceAll(RegExp('\\b${entry.key}\\b'), entry.value);
+      } else {
+        result = result.replaceAll(RegExp('\\b${entry.value}\\b'), entry.key);
+      }
+    }
+    return result;
+  }
+
   @override
   Widget build(BuildContext context) {
     final nominalColor = _nominalColor();
+    final bulanDisplay = _localizeMonthText(context, p.bulan);
+    final statusDisplay = _localizedStatus(context);
+    final tanggalDisplay = _localizeMonthText(context, p.tanggal);
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       child: Row(
@@ -252,7 +332,7 @@ class RiwayatCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  p.bulan,
+                  bulanDisplay,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -263,7 +343,7 @@ class RiwayatCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  p.status,
+                  statusDisplay,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -290,7 +370,7 @@ class RiwayatCard extends StatelessWidget {
               ),
               const SizedBox(height: 3),
               Text(
-                p.tanggal,
+                tanggalDisplay,
                 style: const TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w500,

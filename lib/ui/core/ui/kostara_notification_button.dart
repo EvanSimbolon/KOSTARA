@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:kostara/config/app_locale.dart';
 import 'package:kostara/ui/core/motion/kostara_motion.dart';
 
 /// Tombol lonceng notifikasi bundar bersih (tanpa outline) dengan badge angka
@@ -45,11 +46,12 @@ class KostaraNotificationButton extends StatelessWidget {
                 onTap: onTap,
                 splashColor: const Color(0xFFDF871F).withValues(alpha: 0.14),
                 highlightColor: const Color(0xFFFFF0D4).withValues(alpha: 0.5),
-                child: const Center(
+                child: Center(
                   child: Icon(
                     Icons.notifications_none_rounded,
-                    color: Color(0xFF3F3836),
+                    color: const Color(0xFF3F3836),
                     size: 24,
+                    semanticLabel: context.tr('Notifikasi', 'Notifications'),
                   ),
                 ),
               ),

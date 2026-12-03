@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:kostara/config/app_locale.dart';
 import 'package:kostara/ui/core/motion/kostara_motion.dart';
 import 'package:kostara/ui/core/ui/kostara_form_kit.dart';
 
@@ -97,7 +98,10 @@ class _EditMaintenancePageState
       });
 
       _pesan(
-        'Gagal mengambil data kamar: $e',
+        kostaraTr(
+          'Gagal mengambil data kamar: $e',
+          'Failed to load room data: $e',
+        ),
       );
     }
   }
@@ -129,7 +133,12 @@ class _EditMaintenancePageState
       final bytes = await picked.readAsBytes();
       if (!mounted) return;
       if (bytes.isEmpty) {
-        _pesan('Foto tidak valid atau kosong.');
+        _pesan(
+          kostaraTr(
+            'Foto tidak valid atau kosong.',
+            'Photo is invalid or empty.',
+          ),
+        );
         return;
       }
       setState(() {
@@ -139,7 +148,12 @@ class _EditMaintenancePageState
       });
     } catch (e) {
       if (!mounted) return;
-      _pesan('Gagal memilih foto: $e');
+      _pesan(
+        kostaraTr(
+          'Gagal memilih foto: $e',
+          'Failed to select photo: $e',
+        ),
+      );
     }
   }
 
@@ -173,9 +187,9 @@ class _EditMaintenancePageState
                   Icons.camera_alt_rounded,
                   color: KostaraFormColors.brandBrown,
                 ),
-                title: const Text(
-                  'Ambil Foto dari Kamera',
-                  style: TextStyle(fontWeight: FontWeight.w600),
+                title: Text(
+                  ctx.tr('Ambil Foto dari Kamera', 'Take Photo from Camera'),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
                 onTap: () {
                   Navigator.pop(ctx);
@@ -190,9 +204,9 @@ class _EditMaintenancePageState
                   Icons.photo_library_rounded,
                   color: KostaraFormColors.brandBrown,
                 ),
-                title: const Text(
-                  'Pilih Foto dari Galeri',
-                  style: TextStyle(fontWeight: FontWeight.w600),
+                title: Text(
+                  ctx.tr('Pilih Foto dari Galeri', 'Choose Photo from Gallery'),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
                 onTap: () {
                   Navigator.pop(ctx);
@@ -208,17 +222,22 @@ class _EditMaintenancePageState
 
   Future<void> _simpan() async {
     if (_kamarId == null) {
-      _pesan('Silakan pilih kamar.');
+      _pesan(kostaraTr('Silakan pilih kamar.', 'Please select a room.'));
       return;
     }
 
     if (_jenisPerawatan.trim().isEmpty) {
-      _pesan('Silakan pilih jenis perawatan.');
+      _pesan(
+        kostaraTr(
+          'Silakan pilih jenis perawatan.',
+          'Please select a maintenance type.',
+        ),
+      );
       return;
     }
 
     if (_status.trim().isEmpty) {
-      _pesan('Silakan pilih status.');
+      _pesan(kostaraTr('Silakan pilih status.', 'Please select a status.'));
       return;
     }
 
@@ -257,9 +276,12 @@ class _EditMaintenancePageState
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            'Maintenance berhasil diperbarui.',
+            kostaraTr(
+              'Maintenance berhasil diperbarui.',
+              'Maintenance updated successfully.',
+            ),
           ),
           backgroundColor: Colors.green,
         ),
@@ -274,7 +296,10 @@ class _EditMaintenancePageState
       });
 
       _pesan(
-        'Gagal mengunggah foto verifikasi: ${e.message}',
+        kostaraTr(
+          'Gagal mengunggah foto verifikasi: ${e.message}',
+          'Failed to upload verification photo: ${e.message}',
+        ),
       );
     } on PostgrestException catch (e) {
       if (!mounted) return;
@@ -284,7 +309,10 @@ class _EditMaintenancePageState
       });
 
       _pesan(
-        'Gagal menyimpan perubahan maintenance: ${e.message}',
+        kostaraTr(
+          'Gagal menyimpan perubahan maintenance: ${e.message}',
+          'Failed to save maintenance changes: ${e.message}',
+        ),
       );
     } catch (e) {
       if (!mounted) return;
@@ -294,7 +322,10 @@ class _EditMaintenancePageState
       });
 
       _pesan(
-        'Gagal memperbarui data:\n$e',
+        kostaraTr(
+          'Gagal memperbarui data:\n$e',
+          'Failed to update data:\n$e',
+        ),
       );
     }
   }
@@ -322,6 +353,37 @@ class _EditMaintenancePageState
     };
   }
 
+  String _statusLabel(BuildContext context, String status) {
+    return switch (status.toLowerCase()) {
+      'terjadwal' => context.tr('Terjadwal', 'Scheduled'),
+      'proses' => context.tr('Proses', 'In Progress'),
+      'selesai' => context.tr('Selesai', 'Completed'),
+      'dibatalkan' => context.tr('Dibatalkan', 'Cancelled'),
+      _ => status,
+    };
+  }
+
+  String _jenisPerawatanLabel(BuildContext context, String jenis) {
+    return switch (jenis.toLowerCase()) {
+      'ac' => 'AC',
+      'kipas angin' => context.tr('Kipas Angin', 'Fan'),
+      'listrik' => context.tr('Listrik', 'Electrical'),
+      'lainnya' => context.tr('Lainnya', 'Other'),
+      _ => jenis,
+    };
+  }
+
+  String _displayTipeKamar(BuildContext context, String? tipe) {
+    final trimmed = (tipe ?? '').trim();
+    if (trimmed.isEmpty) {
+      return context.tr('Tanpa tipe', 'No type');
+    }
+    if (trimmed.toLowerCase() == 'standar') {
+      return context.tr('Standar', 'Standard');
+    }
+    return trimmed;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -329,15 +391,18 @@ class _EditMaintenancePageState
       bottomNavigationBar: _isLoading
           ? null
           : KostaraFormBottomBar(
-              primaryLabel: 'Simpan Perubahan',
+              primaryLabel: context.tr('Simpan Perubahan', 'Save Changes'),
               isLoading: _isSaving,
               onPrimaryPressed: _simpan,
             ),
       body: Column(
         children: [
-          const KostaraFormHeader(
-            title: 'Edit Maintenance',
-            subtitle: 'Perbarui jadwal, status, atau bukti selesai',
+          KostaraFormHeader(
+            title: context.tr('Edit Maintenance', 'Edit Maintenance'),
+            subtitle: context.tr(
+              'Perbarui jadwal, status, atau bukti selesai',
+              'Update schedule, status, or completion proof',
+            ),
           ),
           Expanded(
             child: _isLoading
@@ -388,11 +453,11 @@ class _EditMaintenancePageState
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           KostaraFormSectionCard(
-            title: 'Detail Perawatan',
+            title: context.tr('Detail Perawatan', 'Maintenance Details'),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const KostaraFieldLabel('Kamar'),
+                KostaraFieldLabel(context.tr('Kamar', 'Room')),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
                   initialValue: selectedKamar,
@@ -407,7 +472,7 @@ class _EditMaintenancePageState
                     color: KostaraFormColors.mutedText,
                   ),
                   decoration: kostaraInputDecoration(
-                    hintText: 'Pilih kamar',
+                    hintText: context.tr('Pilih kamar', 'Select room'),
                     prefixIcon: Icons.meeting_room_outlined,
                   ),
                   items: _daftarKamar
@@ -415,7 +480,7 @@ class _EditMaintenancePageState
                         (kamar) => DropdownMenuItem<String>(
                           value: kamar.id,
                           child: Text(
-                            '${kamar.nomorKamar} · ${kamar.tipeKamar ?? 'Tanpa tipe'}',
+                            '${kamar.nomorKamar} · ${_displayTipeKamar(context, kamar.tipeKamar)}',
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
@@ -428,7 +493,9 @@ class _EditMaintenancePageState
                         },
                 ),
                 const SizedBox(height: 16),
-                const KostaraFieldLabel('Jenis Perawatan'),
+                KostaraFieldLabel(
+                  context.tr('Jenis Perawatan', 'Maintenance Type'),
+                ),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
                   initialValue: _jenisPerawatan,
@@ -443,14 +510,20 @@ class _EditMaintenancePageState
                     color: KostaraFormColors.mutedText,
                   ),
                   decoration: kostaraInputDecoration(
-                    hintText: 'Pilih jenis perawatan',
+                    hintText: context.tr(
+                      'Pilih jenis perawatan',
+                      'Select maintenance type',
+                    ),
                     prefixIcon: Icons.handyman_outlined,
                   ),
                   items: jenisPerawatanOptions
                       .map(
                         (jenis) => DropdownMenuItem<String>(
                           value: jenis,
-                          child: Text(jenis, overflow: TextOverflow.ellipsis),
+                          child: Text(
+                            _jenisPerawatanLabel(context, jenis),
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                       )
                       .toList(),
@@ -463,7 +536,9 @@ class _EditMaintenancePageState
                         },
                 ),
                 const SizedBox(height: 16),
-                const KostaraFieldLabel('Tanggal Perawatan'),
+                KostaraFieldLabel(
+                  context.tr('Tanggal Perawatan', 'Maintenance Date'),
+                ),
                 const SizedBox(height: 8),
                 KostaraPressable(
                   enabled: !_isSaving,
@@ -493,7 +568,10 @@ class _EditMaintenancePageState
                   ),
                 ),
                 const SizedBox(height: 16),
-                const KostaraFieldLabel('Teknisi', optional: true),
+                KostaraFieldLabel(
+                  context.tr('Teknisi', 'Technician'),
+                  optional: true,
+                ),
                 const SizedBox(height: 8),
                 TextField(
                   controller: _teknisiController,
@@ -504,7 +582,10 @@ class _EditMaintenancePageState
                     color: KostaraFormColors.primaryText,
                   ),
                   decoration: kostaraInputDecoration(
-                    hintText: 'Nama teknisi atau vendor',
+                    hintText: context.tr(
+                      'Nama teknisi atau vendor',
+                      'Technician or vendor name',
+                    ),
                     prefixIcon: Icons.engineering_outlined,
                   ),
                 ),
@@ -513,24 +594,27 @@ class _EditMaintenancePageState
           ),
           const SizedBox(height: 14),
           KostaraFormSectionCard(
-            title: 'Status & Catatan',
+            title: context.tr('Status & Catatan', 'Status & Notes'),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const KostaraFieldLabel('Status'),
+                KostaraFieldLabel(context.tr('Status', 'Status')),
                 const SizedBox(height: 10),
                 KostaraPillSelector<String>(
                   options: statusOptions,
                   selected: _status,
                   enabled: !_isSaving,
-                  labelBuilder: (v) => v,
+                  labelBuilder: (v) => _statusLabel(context, v),
                   activeColorBuilder: _statusActiveColor,
                   onSelected: (value) {
                     setState(() => _status = value);
                   },
                 ),
                 const SizedBox(height: 16),
-                const KostaraFieldLabel('Catatan', optional: true),
+                KostaraFieldLabel(
+                  context.tr('Catatan', 'Notes'),
+                  optional: true,
+                ),
                 const SizedBox(height: 8),
                 TextField(
                   controller: _catatanController,
@@ -541,8 +625,10 @@ class _EditMaintenancePageState
                     color: KostaraFormColors.primaryText,
                   ),
                   decoration: kostaraInputDecoration(
-                    hintText:
-                        'Contoh: Pukul 10:00 WIB - Teknisi AC datang ke kamar',
+                    hintText: context.tr(
+                      'Contoh: Pukul 10:00 WIB - Teknisi AC datang ke kamar',
+                      'Example: 10:00 AM - AC technician arrives at the room',
+                    ),
                     prefixIcon: Icons.notes_rounded,
                   ),
                 ),
@@ -551,14 +637,20 @@ class _EditMaintenancePageState
           ),
           const SizedBox(height: 14),
           KostaraFormSectionCard(
-            title: 'Foto Bukti Selesai',
+            title: context.tr('Foto Bukti Selesai', 'Completion Proof Photo'),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   isSelesai
-                      ? 'Unggah foto hasil perawatan sebagai bukti verifikasi selesai.'
-                      : 'Opsional: tambahkan foto dokumentasi atau bukti perawatan.',
+                      ? context.tr(
+                          'Unggah foto hasil perawatan sebagai bukti verifikasi selesai.',
+                          'Upload a photo of the completed maintenance as verification proof.',
+                        )
+                      : context.tr(
+                          'Opsional: tambahkan foto dokumentasi atau bukti perawatan.',
+                          'Optional: add a documentation or maintenance proof photo.',
+                        ),
                   style: const TextStyle(
                     fontSize: 12.5,
                     color: KostaraFormColors.mutedText,
@@ -645,9 +737,9 @@ class _EditMaintenancePageState
                                       ),
                                       borderRadius: BorderRadius.circular(999),
                                     ),
-                                    child: const Text(
-                                      'Ganti Foto',
-                                      style: TextStyle(
+                                    child: Text(
+                                      context.tr('Ganti Foto', 'Change Photo'),
+                                      style: const TextStyle(
                                         color: Colors.white,
                                         fontSize: 11,
                                         fontWeight: FontWeight.w600,
@@ -679,7 +771,10 @@ class _EditMaintenancePageState
                                 ),
                                 const SizedBox(height: 10),
                                 Text(
-                                  'Ketuk untuk unggah foto bukti',
+                                  context.tr(
+                                    'Ketuk untuk unggah foto bukti',
+                                    'Tap to upload proof photo',
+                                  ),
                                   style: TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w700,

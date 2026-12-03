@@ -117,9 +117,9 @@ class _KostaraAppState extends State<KostaraApp> {
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: KostaraLocaleService.instance,
-      builder: (context, _) => MaterialApp(
+    return KostaraLocaleScope(
+      notifier: KostaraLocaleService.instance,
+      child: MaterialApp(
         navigatorKey: _navigatorKey,
         debugShowCheckedModeBanner: false,
         title: AppConfig.appName,

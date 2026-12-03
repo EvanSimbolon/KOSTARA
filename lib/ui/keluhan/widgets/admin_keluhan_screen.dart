@@ -5,10 +5,10 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:kostara/config/app_locale.dart';
 import 'package:kostara/ui/core/motion/kostara_motion.dart';
 
 import '../../../data/services/maintenance_service.dart';
-import '../../../domain/models/supabase_maintenance_model.dart';
 
 class AdminKeluhanScreen extends StatefulWidget {
   const AdminKeluhanScreen({super.key});
@@ -230,12 +230,21 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
             row['fasilitas_nama']?.toString() ??
             '-';
 
+        final rawJudul = row['judul']?.toString().trim();
+        final rawPelapor = pengguna?['nama_lengkap']?.toString().trim();
+
         parsed.add({
           'id': row['id']?.toString() ?? '',
-          'judul': row['judul']?.toString() ?? 'Keluhan',
+          'judul': (rawJudul != null && rawJudul.isNotEmpty)
+              ? rawJudul
+              : 'Keluhan',
+          'has_custom_judul': rawJudul != null && rawJudul.isNotEmpty,
           'deskripsi': row['deskripsi']?.toString() ?? '-',
           'status': (row['status']?.toString() ?? 'dilaporkan').toLowerCase(),
-          'pelapor': pengguna?['nama_lengkap']?.toString() ?? 'Penghuni',
+          'pelapor': (rawPelapor != null && rawPelapor.isNotEmpty)
+              ? rawPelapor
+              : 'Penghuni',
+          'has_custom_pelapor': rawPelapor != null && rawPelapor.isNotEmpty,
           'pelapor_foto_url': fotoProfilByPelapor[pelaporId],
           'kamar_id': kamarId,
           'kamar': nomorKamar,
@@ -256,7 +265,10 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
       if (!mounted) return;
       setState(() {
         _isLoading = false;
-        _errorMessage = 'Gagal memuat daftar keluhan: $e';
+        _errorMessage = kostaraTr(
+          'Gagal memuat daftar keluhan: $e',
+          'Failed to load complaints list: $e',
+        );
       });
     }
   }
@@ -279,45 +291,30 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
           })
           .eq('id', item['id']);
 
-      String pesanSnackBar =
-          'Status keluhan diubah menjadi ${_labelStatus(statusBaru)}';
+      String pesanSnackBar = kostaraTr(
+        'Status keluhan diubah menjadi ${_labelStatus(statusBaru)}',
+        'Complaint status changed to ${_labelStatus(statusBaru)}',
+      );
 
-      if (statusBaru == 'diproses') {
-        final kamarId = item['kamar_id']?.toString();
-        if (kamarId != null && kamarId.isNotEmpty) {
-          final jenisPerawatan = '${item['judul']} (${item['fasilitas']})';
-          final batasTanggal = DateTime.now()
-              .subtract(const Duration(days: 7))
-              .toIso8601String()
-              .split('T')
-              .first;
+      final syncedMaintenance = await _maintenanceService.sinkronDariKeluhan(
+        kamarId: item['kamar_id']?.toString(),
+        judul: item['judul']?.toString() ?? 'Keluhan',
+        fasilitas: item['fasilitas']?.toString() ?? '-',
+        pelapor: item['pelapor']?.toString() ?? 'Penghuni',
+        deskripsi: item['deskripsi']?.toString() ?? '-',
+        statusKeluhan: statusBaru,
+      );
 
-          final existing = await _supabase
-              .from('maintenance')
-              .select('id')
-              .eq('kamar_id', kamarId)
-              .eq('jenis_perawatan', jenisPerawatan)
-              .inFilter('status', ['Terjadwal', 'Proses'])
-              .gte('tanggal_perawatan', batasTanggal)
-              .limit(1);
-
-          if ((existing as List).isEmpty) {
-            await _maintenanceService.tambahMaintenance(
-              SupabaseMaintenanceModel(
-                id: '',
-                kamarId: kamarId,
-                jenisPerawatan: jenisPerawatan,
-                tanggalPerawatan: DateTime.now(),
-                status: 'Proses',
-                catatan:
-                    'Dari keluhan ${item['pelapor']}: ${item['deskripsi']}',
-              ),
-            );
-          }
-
-          pesanSnackBar =
-              'Status diubah ke Diproses & otomatis masuk ke daftar Maintenance';
-        }
+      if (statusBaru == 'diproses' && syncedMaintenance) {
+        pesanSnackBar = kostaraTr(
+          'Status diubah ke Diproses & otomatis masuk ke daftar Maintenance',
+          'Status changed to In Progress & automatically added to Maintenance list',
+        );
+      } else if (syncedMaintenance) {
+        pesanSnackBar = kostaraTr(
+          'Status keluhan & Maintenance diperbarui menjadi ${_labelStatus(statusBaru)}',
+          'Complaint & Maintenance status updated to ${_labelStatus(statusBaru)}',
+        );
       }
 
       if (!mounted) return;
@@ -328,7 +325,14 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal memperbarui status: $e')),
+        SnackBar(
+          content: Text(
+            kostaraTr(
+              'Gagal memperbarui status: $e',
+              'Failed to update status: $e',
+            ),
+          ),
+        ),
       );
     } finally {
       if (mounted) {
@@ -401,7 +405,10 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
               } catch (e) {
                 if (!dialogCtx.mounted) return;
                 setDialogState(() {
-                  errorLokal = 'Gagal mengambil foto: $e';
+                  errorLokal = kostaraTr(
+                    'Gagal mengambil foto: $e',
+                    'Failed to pick photo: $e',
+                  );
                 });
               }
             }
@@ -410,8 +417,10 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
               if (fotoBytes == null || sedangMengunggah) {
                 if (fotoBytes == null) {
                   setDialogState(() {
-                    errorLokal =
-                        'Foto bukti penyelesaian wajib diunggah terlebih dahulu.';
+                    errorLokal = kostaraTr(
+                      'Foto bukti penyelesaian wajib diunggah terlebih dahulu.',
+                      'Completion proof photo must be uploaded first.',
+                    );
                   });
                 }
                 return;
@@ -452,14 +461,38 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
                     })
                     .eq('id', item['id']);
 
+                var syncedMaintenance = false;
+                try {
+                  syncedMaintenance = await _maintenanceService
+                      .sinkronDariKeluhan(
+                        kamarId: item['kamar_id']?.toString(),
+                        judul: item['judul']?.toString() ?? 'Keluhan',
+                        fasilitas: item['fasilitas']?.toString() ?? '-',
+                        pelapor: item['pelapor']?.toString() ?? 'Penghuni',
+                        deskripsi: item['deskripsi']?.toString() ?? '-',
+                        statusKeluhan: 'selesai',
+                        fotoSelesaiUrl: fotoSelesaiUrl,
+                      );
+                } catch (e) {
+                  debugPrint('Sinkron maintenance saat selesai keluhan: $e');
+                }
+
                 if (dialogCtx.mounted) {
                   Navigator.of(dialogCtx).pop();
                 }
                 if (!mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
+                  SnackBar(
                     content: Text(
-                      'Keluhan selesai & foto bukti penyelesaian tersimpan',
+                      syncedMaintenance
+                          ? kostaraTr(
+                              'Keluhan selesai, foto bukti tersimpan & Maintenance ikut diperbarui',
+                              'Complaint completed, proof photo saved & Maintenance updated',
+                            )
+                          : kostaraTr(
+                              'Keluhan selesai & foto bukti penyelesaian tersimpan',
+                              'Complaint completed & completion proof photo saved',
+                            ),
                     ),
                   ),
                 );
@@ -468,10 +501,17 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
                 if (!dialogCtx.mounted) return;
                 setDialogState(() {
                   sedangMengunggah = false;
-                  errorLokal = 'Gagal menyimpan penyelesaian: $e';
+                  errorLokal = kostaraTr(
+                    'Gagal menyimpan penyelesaian: $e',
+                    'Failed to save completion: $e',
+                  );
                 });
               }
             }
+
+            final judulDialog = item['has_custom_judul'] == false
+                ? ctx.tr('Keluhan', 'Complaint')
+                : item['judul'].toString();
 
             return Dialog(
               backgroundColor: const Color(0xFFFFFBF3),
@@ -510,7 +550,10 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Bukti Penyelesaian Keluhan',
+                                  ctx.tr(
+                                    'Bukti Penyelesaian Keluhan',
+                                    'Complaint Completion Proof',
+                                  ),
                                   style: GoogleFonts.inter(
                                     fontSize: 15,
                                     fontWeight: FontWeight.bold,
@@ -518,7 +561,7 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
                                   ),
                                 ),
                                 Text(
-                                  '${item['judul']} • Kamar ${item['kamar']}',
+                                  '$judulDialog • ${ctx.tr('Kamar', 'Room')} ${item['kamar']}',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: GoogleFonts.inter(
@@ -555,7 +598,10 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                'Wajib unggah foto bukti penyelesaian keluhan sebelum menandai Selesai.',
+                                ctx.tr(
+                                  'Wajib unggah foto bukti penyelesaian keluhan sebelum menandai Selesai.',
+                                  'Please upload a completion proof photo before marking as Completed.',
+                                ),
                                 style: GoogleFonts.inter(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
@@ -579,7 +625,7 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
                                 size: 18,
                               ),
                               label: Text(
-                                'Kamera',
+                                ctx.tr('Kamera', 'Camera'),
                                 style: GoogleFonts.inter(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
@@ -610,7 +656,7 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
                                 size: 18,
                               ),
                               label: Text(
-                                'Galeri',
+                                ctx.tr('Galeri', 'Gallery'),
                                 style: GoogleFonts.inter(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
@@ -690,7 +736,10 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
                               ),
                               const SizedBox(height: 6),
                               Text(
-                                'Belum ada foto bukti dipilih',
+                                ctx.tr(
+                                  'Belum ada foto bukti dipilih',
+                                  'No proof photo selected yet',
+                                ),
                                 style: GoogleFonts.inter(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
@@ -699,7 +748,10 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                'Pilih dari Kamera atau Galeri di atas',
+                                ctx.tr(
+                                  'Pilih dari Kamera atau Galeri di atas',
+                                  'Choose from Camera or Gallery above',
+                                ),
                                 style: GoogleFonts.inter(
                                   fontSize: 11,
                                   color: Colors.black54,
@@ -740,7 +792,7 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
                                 ),
                               ),
                               child: Text(
-                                'Batal',
+                                ctx.tr('Batal', 'Cancel'),
                                 style: GoogleFonts.inter(
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -770,8 +822,11 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
                                     ),
                               label: Text(
                                 sedangMengunggah
-                                    ? 'Menyimpan...'
-                                    : 'Simpan & Selesaikan',
+                                    ? ctx.tr('Menyimpan...', 'Saving...')
+                                    : ctx.tr(
+                                        'Simpan & Selesaikan',
+                                        'Save & Complete',
+                                      ),
                                 style: GoogleFonts.inter(
                                   fontSize: 12,
                                   fontWeight: FontWeight.bold,
@@ -806,10 +861,10 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
 
   String _labelStatus(String status) {
     return switch (status.toLowerCase()) {
-      'dilaporkan' => 'Dilaporkan',
-      'diproses' => 'Diproses',
-      'selesai' => 'Selesai',
-      'ditolak' => 'Ditolak',
+      'dilaporkan' => kostaraTr('Dilaporkan', 'Reported'),
+      'diproses' => kostaraTr('Diproses', 'In Progress'),
+      'selesai' => kostaraTr('Selesai', 'Completed'),
+      'ditolak' => kostaraTr('Ditolak', 'Rejected'),
       _ => status,
     };
   }
@@ -835,20 +890,35 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
   String _formatTanggal(String iso) {
     final dt = DateTime.tryParse(iso)?.toLocal();
     if (dt == null) return '-';
-    const bulan = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'Mei',
-      'Jun',
-      'Jul',
-      'Agu',
-      'Sep',
-      'Okt',
-      'Nov',
-      'Des',
-    ];
+    final bulan = KostaraLocaleService.instance.isEnglish
+        ? const [
+            'Jan',
+            'Feb',
+            'Mar',
+            'Apr',
+            'May',
+            'Jun',
+            'Jul',
+            'Aug',
+            'Sep',
+            'Oct',
+            'Nov',
+            'Dec',
+          ]
+        : const [
+            'Jan',
+            'Feb',
+            'Mar',
+            'Apr',
+            'Mei',
+            'Jun',
+            'Jul',
+            'Agu',
+            'Sep',
+            'Okt',
+            'Nov',
+            'Des',
+          ];
     return '${dt.day} ${bulan[dt.month - 1]} ${dt.year}';
   }
 
@@ -908,7 +978,7 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        'Daftar Keluhan',
+                        context.tr('Daftar Keluhan', 'Complaints List'),
                         style: GoogleFonts.inter(
                           color: Colors.white,
                           fontSize: 20,
@@ -917,7 +987,12 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        '${_items.length} laporan penghuni',
+                        context.tr(
+                          '${_items.length} laporan penghuni',
+                          _items.length == 1
+                              ? '1 tenant report'
+                              : '${_items.length} tenant reports',
+                        ),
                         style: GoogleFonts.inter(
                           color: Colors.white.withValues(alpha: 0.88),
                           fontSize: 12,
@@ -929,7 +1004,7 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
                 ),
                 IconButton(
                   onPressed: _muatKeluhan,
-                  tooltip: 'Muat ulang',
+                  tooltip: context.tr('Muat ulang', 'Refresh'),
                   icon: const Icon(Icons.refresh_rounded, color: Colors.white),
                 ),
               ],
@@ -946,7 +1021,7 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
                     ? _items.length
                     : _items.where((e) => e['status'] == filter).length;
                 final label = filter == 'Semua'
-                    ? 'Semua'
+                    ? context.tr('Semua', 'All')
                     : _labelStatus(filter);
                 return Padding(
                   padding: const EdgeInsets.only(right: 8),
@@ -1007,7 +1082,7 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
                 : list.isEmpty
                 ? Center(
                     child: Text(
-                      'Belum ada keluhan',
+                      context.tr('Belum ada keluhan', 'No complaints yet'),
                       style: GoogleFonts.inter(color: Colors.black54),
                     ),
                   )
@@ -1064,13 +1139,16 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
                   height: 112,
                   width: double.infinity,
                   fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => Container(
+                  errorBuilder: (ctx, _, _) => Container(
                     height: 84,
                     color: const Color(0xFFF3E7CF),
                     alignment: Alignment.center,
-                    child: const Text(
-                      'Foto gagal dimuat',
-                      style: TextStyle(fontSize: 11, color: Colors.black54),
+                    child: Text(
+                      ctx.tr('Foto gagal dimuat', 'Failed to load photo'),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: Colors.black54,
+                      ),
                     ),
                   ),
                 ),
@@ -1118,7 +1196,13 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
 
   Widget _buildKeluhanCard(Map<String, dynamic> item) {
     final status = item['status'] as String;
-    final pelapor = (item['pelapor'] as String? ?? 'Penghuni').trim();
+    final judulDisplay = item['has_custom_judul'] == false
+        ? context.tr('Keluhan', 'Complaint')
+        : (item['judul'] as String);
+    final pelapor = item['has_custom_pelapor'] == false
+        ? context.tr('Penghuni', 'Tenant')
+        : (item['pelapor'] as String? ?? context.tr('Penghuni', 'Tenant'))
+            .trim();
     final pelaporFotoUrl =
         (item['pelapor_foto_url'] as String?)?.trim() ?? '';
     final initial = pelapor.isNotEmpty ? pelapor[0].toUpperCase() : 'P';
@@ -1128,7 +1212,10 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
     final diselesaikan = item['diselesaikan_pada'] as String? ?? '';
     final tanggalBaris = (status == 'selesai' && diselesaikan.isNotEmpty)
         ? '${_formatTanggal(dilaporkan)} – ${_formatTanggal(diselesaikan)}'
-        : 'Dilaporkan ${_formatTanggal(dilaporkan)}';
+        : context.tr(
+            'Dilaporkan ${_formatTanggal(dilaporkan)}',
+            'Reported ${_formatTanggal(dilaporkan)}',
+          );
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -1156,7 +1243,7 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      item['judul'] as String,
+                      judulDisplay,
                       style: GoogleFonts.inter(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
@@ -1181,7 +1268,10 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
               // Khusus Admin: arrow dropdown memicu pemilihan status keluhan
               PopupMenuButton<String>(
                 enabled: !_isUpdatingStatus,
-                tooltip: 'Ubah status keluhan',
+                tooltip: context.tr(
+                  'Ubah status keluhan',
+                  'Change complaint status',
+                ),
                 color: const Color(0xFFFFFCF5),
                 elevation: 6,
                 offset: const Offset(0, 42),
@@ -1222,7 +1312,10 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
                                 ),
                                 if (st == 'selesai')
                                   Text(
-                                    'Wajib foto bukti',
+                                    ctx.tr(
+                                      'Wajib foto bukti',
+                                      'Proof photo required',
+                                    ),
                                     style: GoogleFonts.inter(
                                       fontSize: 10.5,
                                       color: const Color(0xFF2E8B57),
@@ -1338,7 +1431,7 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
                 if (fotoUrl.isNotEmpty)
                   _buildPhotoThumb(
                     imageUrl: fotoUrl,
-                    label: 'Foto Keluhan',
+                    label: context.tr('Foto Keluhan', 'Complaint Photo'),
                     badgeColor: const Color(0xFF4A3427),
                   ),
                 if (fotoUrl.isNotEmpty && fotoSelesaiUrl.isNotEmpty)
@@ -1346,7 +1439,7 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
                 if (fotoSelesaiUrl.isNotEmpty)
                   _buildPhotoThumb(
                     imageUrl: fotoSelesaiUrl,
-                    label: 'Bukti Selesai',
+                    label: context.tr('Bukti Selesai', 'Completion Proof'),
                     badgeColor: const Color(0xFF2E8B57),
                   ),
               ],
@@ -1358,7 +1451,7 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
             children: [
               Expanded(
                 child: Text(
-                  'Kamar ${item['kamar']} • ${item['fasilitas']}',
+                  '${context.tr('Kamar', 'Room')} ${item['kamar']} • ${item['fasilitas']}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.inter(
@@ -1410,11 +1503,25 @@ class _AdminKeluhanScreenState extends State<AdminKeluhanScreen> {
                 child: InteractiveViewer(
                   minScale: 0.5,
                   maxScale: 4.0,
-                  child: Image.network(imageUrl, fit: BoxFit.contain),
+                  child: Image.network(
+                    imageUrl,
+                    fit: BoxFit.contain,
+                    errorBuilder: (errCtx, _, _) => Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(
+                        errCtx.tr(
+                          'Foto gagal dimuat',
+                          'Failed to load photo',
+                        ),
+                        style: const TextStyle(color: Colors.white70),
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),
             IconButton(
+              tooltip: ctx.tr('Tutup', 'Close'),
               onPressed: () => Navigator.of(ctx).pop(),
               icon: const Icon(Icons.close, color: Colors.white, size: 28),
             ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:kostara/config/app_locale.dart';
 import 'package:kostara/routing/app_routes.dart';
 
 import 'package:kostara/data/services/kamar_service.dart';
@@ -90,9 +91,12 @@ class _DataKamarPageState extends State<DataKamarPage> {
       ) async {
     if (kamar.isTerisi) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            'Maaf, kamar tidak dapat dihapus karena masih ada penghuni',
+            kostaraTr(
+              'Maaf, kamar tidak dapat dihapus karena masih ada penghuni',
+              'Sorry, this room cannot be deleted because it is still occupied.',
+            ),
           ),
         ),
       );
@@ -101,11 +105,16 @@ class _DataKamarPageState extends State<DataKamarPage> {
 
     final konfirmasi = await showKostaraConfirmDialog(
       context: context,
-      title: 'Hapus Kamar ${kamar.nomorKamar}?',
-      message:
-          'Data kamar dan fasilitas terkait akan dihapus secara permanen dan tidak dapat dipulihkan.',
-      confirmLabel: 'Hapus',
-      cancelLabel: 'Batal',
+      title: kostaraTr(
+        'Hapus Kamar ${kamar.nomorKamar}?',
+        'Delete Room ${kamar.nomorKamar}?',
+      ),
+      message: kostaraTr(
+        'Data kamar dan fasilitas terkait akan dihapus secara permanen dan tidak dapat dipulihkan.',
+        'Room data and its associated facilities will be permanently deleted and cannot be restored.',
+      ),
+      confirmLabel: kostaraTr('Hapus', 'Delete'),
+      cancelLabel: kostaraTr('Batal', 'Cancel'),
       tone: KostaraDialogTone.destructive,
     );
 
@@ -121,17 +130,27 @@ class _DataKamarPageState extends State<DataKamarPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Kamar ${kamar.nomorKamar} berhasil dihapus.',
+            kostaraTr(
+              'Kamar ${kamar.nomorKamar} berhasil dihapus.',
+              'Room ${kamar.nomorKamar} was deleted successfully.',
+            ),
           ),
         ),
       );
 
       await _viewModel.loadKamar();
-    } on KamarMasihDihuniException catch (e) {
+    } on KamarMasihDihuniException {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString())),
+        SnackBar(
+          content: Text(
+            kostaraTr(
+              'Maaf, kamar tidak dapat dihapus karena masih ada penghuni',
+              'Sorry, this room cannot be deleted because it is still occupied.',
+            ),
+          ),
+        ),
       );
     } catch (e) {
       if (!mounted) return;
@@ -139,7 +158,10 @@ class _DataKamarPageState extends State<DataKamarPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Gagal menghapus kamar: $e',
+            kostaraTr(
+              'Gagal menghapus kamar: $e',
+              'Failed to delete room: $e',
+            ),
           ),
         ),
       );
@@ -207,12 +229,12 @@ class _DataKamarPageState extends State<DataKamarPage> {
                           ),
                         ),
                         const SizedBox(width: 12),
-                        const Expanded(
+                        Expanded(
                           child: Text(
-                            'Data Kamar',
+                            context.tr('Data Kamar', 'Room Data'),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
+                            style: const TextStyle(
                               color: Colors.white,
                               fontSize: 20,
                               fontWeight: FontWeight.bold,
@@ -232,18 +254,18 @@ class _DataKamarPageState extends State<DataKamarPage> {
                               color: Colors.white.withValues(alpha: 0.2),
                               borderRadius: BorderRadius.circular(10),
                             ),
-                            child: const Row(
+                            child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(
+                                const Icon(
                                   Icons.chair_outlined,
                                   color: Colors.white,
                                   size: 16,
                                 ),
-                                SizedBox(width: 4),
+                                const SizedBox(width: 4),
                                 Text(
-                                  'Fasilitas',
-                                  style: TextStyle(
+                                  context.tr('Fasilitas', 'Facilities'),
+                                  style: const TextStyle(
                                     color: Colors.white,
                                     fontSize: 12,
                                     fontWeight: FontWeight.bold,
@@ -304,18 +326,16 @@ class _DataKamarPageState extends State<DataKamarPage> {
                                     searchController,
                                     onChanged:
                                     _viewModel.cari,
-                                    decoration:
-                                    const InputDecoration(
-                                      hintText:
-                                      'Cari Nomor Kamar',
-                                      hintStyle:
-                                      TextStyle(
-                                        color:
-                                        Color(0xFF888888),
+                                    decoration: InputDecoration(
+                                      hintText: context.tr(
+                                        'Cari Nomor Kamar',
+                                        'Search Room Number',
+                                      ),
+                                      hintStyle: const TextStyle(
+                                        color: Color(0xFF888888),
                                         fontSize: 13,
                                       ),
-                                      border:
-                                      InputBorder.none,
+                                      border: InputBorder.none,
                                       isDense: true,
                                     ),
                                   ),
@@ -341,9 +361,9 @@ class _DataKamarPageState extends State<DataKamarPage> {
                               BorderRadius.circular(10),
                             ),
                             alignment: Alignment.center,
-                            child: const Text(
-                              '+ Tambah',
-                              style: TextStyle(
+                            child: Text(
+                              context.tr('+ Tambah', '+ Add'),
+                              style: const TextStyle(
                                 color: Color(0xFF5A2A06),
                                 fontWeight: FontWeight.bold,
                                 fontSize: 14,
@@ -383,7 +403,7 @@ class _DataKamarPageState extends State<DataKamarPage> {
                   child: Padding(
                     padding: const EdgeInsets.all(20),
                     child: Text(
-                      _viewModel.errorMessage!,
+                      _localizeErrorMessage(context, _viewModel.errorMessage!),
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         color: Color(0xFF753924),
@@ -400,11 +420,11 @@ class _DataKamarPageState extends State<DataKamarPage> {
 
             else if (kamarDitampilkan.isEmpty)
 
-                const Expanded(
+                Expanded(
                   child: Center(
                     child: Text(
-                      'Kamar tidak ditemukan',
-                      style: TextStyle(
+                      context.tr('Kamar tidak ditemukan', 'No rooms found'),
+                      style: const TextStyle(
                         color: Color(0xFF753924),
                       ),
                     ),
@@ -476,7 +496,7 @@ class _DataKamarPageState extends State<DataKamarPage> {
                                           ? Image.network(
                                               item.fotoUrl!,
                                               fit: BoxFit.cover,
-                                              errorBuilder: (_, __, ___) =>
+                                              errorBuilder: (_, _, _) =>
                                                   const Icon(
                                                 Icons.bed,
                                                 color: Color(0xFFB57514),
@@ -526,7 +546,7 @@ class _DataKamarPageState extends State<DataKamarPage> {
                                           ),
 
                                           Text(
-                                            'Tipe : ${item.tipeKamar ?? '-'} - ${formatHarga(item.hargaSewaBulanan)}',
+                                            '${context.tr('Tipe', 'Type')} : ${_displayTipeKamar(context, item.tipeKamar)} - ${formatHarga(item.hargaSewaBulanan)}',
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                             style:
@@ -560,8 +580,14 @@ class _DataKamarPageState extends State<DataKamarPage> {
                                             ),
                                             child: Text(
                                               item.isTerisi
-                                                  ? 'Terisi'
-                                                  : 'Tersedia',
+                                                  ? context.tr(
+                                                      'Terisi',
+                                                      'Occupied',
+                                                    )
+                                                  : context.tr(
+                                                      'Tersedia',
+                                                      'Available',
+                                                    ),
                                               style: TextStyle(
                                                 fontSize: 5.5,
                                                 fontWeight: FontWeight.bold,
@@ -629,6 +655,24 @@ class _DataKamarPageState extends State<DataKamarPage> {
         ),
       ),
     );
+  }
+
+  String _displayTipeKamar(BuildContext context, String? tipe) {
+    final trimmed = (tipe ?? '').trim();
+    if (trimmed.isEmpty) return '-';
+    if (trimmed.toLowerCase() == 'standar') {
+      return context.tr('Standar', 'Standard');
+    }
+    return trimmed;
+  }
+
+  String _localizeErrorMessage(BuildContext context, String raw) {
+    const prefix = 'Gagal mengambil data kamar:';
+    if (raw.startsWith(prefix)) {
+      final detail = raw.substring(prefix.length).trim();
+      return context.tr(raw, 'Failed to load room data: $detail');
+    }
+    return raw;
   }
 
   // =========================

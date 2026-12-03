@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:kostara/config/app_locale.dart';
 import 'package:kostara/domain/models/pembayaran.dart';
 import 'package:kostara/ui/pembayaran/view_models/pembayaran_view_model.dart';
+import 'package:kostara/utils/formatters.dart';
 
 // Class verif_pembayaran disesuaikan dengan rujukan di AppRouter (lowercase)
 class verif_pembayaran extends StatefulWidget {
@@ -45,8 +47,14 @@ class _VerifPembayaranState extends State<verif_pembayaran> {
         SnackBar(
           content: Text(
             statusSetuju
-                ? 'Pembayaran berhasil diterima'
-                : 'Pembayaran telah ditolak',
+                ? kostaraTr(
+                    'Pembayaran berhasil diterima',
+                    'Payment approved successfully',
+                  )
+                : kostaraTr(
+                    'Pembayaran telah ditolak',
+                    'Payment has been rejected',
+                  ),
           ),
           backgroundColor: statusSetuju ? Colors.green : Colors.red,
         ),
@@ -54,8 +62,13 @@ class _VerifPembayaranState extends State<verif_pembayaran> {
       Navigator.of(context).pop();
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Gagal memproses verifikasi pembayaran'),
+        SnackBar(
+          content: Text(
+            kostaraTr(
+              'Gagal memproses verifikasi pembayaran',
+              'Failed to process payment verification',
+            ),
+          ),
           backgroundColor: Colors.red,
         ),
       );
@@ -70,7 +83,27 @@ class _VerifPembayaranState extends State<verif_pembayaran> {
         return uri.pathSegments.last;
       }
     } catch (_) {}
-    return 'bukti_transfer.jpg';
+    return kostaraTr('bukti_transfer.jpg', 'transfer_receipt.jpg');
+  }
+
+  String _formatTanggal(Pembayaran item) {
+    final dt = item.tanggalDateTime;
+    if (dt == null) return item.tanggal;
+    return Formatters.tanggalPanjang(dt);
+  }
+
+  String _formatStatus(BuildContext context, Pembayaran item) {
+    final cleanStatus = item.status.trim().toLowerCase();
+    if (cleanStatus.isEmpty) return '-';
+    return switch (cleanStatus) {
+      'terverifikasi' || 'lunas' => context.tr('Lunas', 'Paid'),
+      'menunggu_verifikasi' => context.tr('Menunggu', 'Pending'),
+      'ditolak' => context.tr('Ditolak', 'Rejected'),
+      'belum_bayar' => context.tr('Belum Bayar', 'Unpaid'),
+      'terlambat' => context.tr('Terlambat', 'Overdue'),
+      'dibayar_sebagian' => context.tr('Dibayar Sebagian', 'Partially Paid'),
+      _ => item.statusFormatted,
+    };
   }
 
   @override
@@ -82,15 +115,23 @@ class _VerifPembayaranState extends State<verif_pembayaran> {
       return Scaffold(
         backgroundColor: const Color(0xFFFFF8E7),
         appBar: AppBar(
-          title: const Text(
-            'Verifikasi Pembayaran',
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          title: Text(
+            context.tr('Verifikasi Pembayaran', 'Payment Verification'),
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.bold,
+            ),
           ),
           backgroundColor: const Color(0xFF854836),
           iconTheme: const IconThemeData(color: Colors.white),
         ),
-        body: const Center(
-          child: Text('Data pembayaran tidak ditemukan'),
+        body: Center(
+          child: Text(
+            context.tr(
+              'Data pembayaran tidak ditemukan',
+              'Payment data not found',
+            ),
+          ),
         ),
       );
     }
@@ -101,7 +142,7 @@ class _VerifPembayaranState extends State<verif_pembayaran> {
         child: Column(
           children: [
             // Header bertema cokelat dengan hiasan lingkaran kuning
-            _buildHeader(),
+            _buildHeader(context),
 
             // Card Utama Konten Verifikasi (Overlap ke atas)
             Transform.translate(
@@ -110,7 +151,7 @@ class _VerifPembayaranState extends State<verif_pembayaran> {
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: Column(
                   children: [
-                    _buildMainCard(item),
+                    _buildMainCard(context, item),
                     const SizedBox(height: 24),
                     // Tombol Tolak dan Terima (atau indikator loading saat diproses)
                     if (item.status == 'menunggu_verifikasi') ...[
@@ -122,7 +163,7 @@ class _VerifPembayaranState extends State<verif_pembayaran> {
                           ),
                         )
                       else
-                        _buildActionButtons(item),
+                        _buildActionButtons(context, item),
                       const SizedBox(height: 24),
                     ],
                   ],
@@ -135,7 +176,7 @@ class _VerifPembayaranState extends State<verif_pembayaran> {
     );
   }
 
-  Widget _buildHeader() {
+  Widget _buildHeader(BuildContext context) {
     final double statusBarHeight = MediaQuery.of(context).padding.top;
 
     return Container(
@@ -183,7 +224,7 @@ class _VerifPembayaranState extends State<verif_pembayaran> {
                   ),
                   const SizedBox(width: 4),
                   Text(
-                    'Verifikasi Pembayaran',
+                    context.tr('Verifikasi Pembayaran', 'Payment Verification'),
                     style: GoogleFonts.inter(
                       color: Colors.white,
                       fontSize: 20,
@@ -200,9 +241,12 @@ class _VerifPembayaranState extends State<verif_pembayaran> {
   }
 
   // Kartu Putih Utama dengan Data Penyewa, Rincian, dan Bukti Transfer dari Model
-  Widget _buildMainCard(Pembayaran item) {
+  Widget _buildMainCard(BuildContext context, Pembayaran item) {
     final hasBukti =
         item.buktiTransfer != null && item.buktiTransfer!.trim().isNotEmpty;
+    final displayNama = item.nama == 'Tanpa Nama'
+        ? context.tr('Tanpa Nama', 'Unnamed')
+        : item.nama;
 
     return Container(
       width: double.infinity,
@@ -247,7 +291,7 @@ class _VerifPembayaranState extends State<verif_pembayaran> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      item.nama,
+                      displayNama,
                       style: GoogleFonts.inter(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
@@ -256,7 +300,7 @@ class _VerifPembayaranState extends State<verif_pembayaran> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Kamar ${item.kamar}',
+                      '${context.tr('Kamar', 'Room')} ${item.kamar}',
                       style: GoogleFonts.inter(
                         fontSize: 13,
                         fontWeight: FontWeight.bold,
@@ -273,7 +317,7 @@ class _VerifPembayaranState extends State<verif_pembayaran> {
 
           // Judul Rincian Pembayaran
           Text(
-            'Rincian Pembayaran',
+            context.tr('Rincian Pembayaran', 'Payment Details'),
             style: GoogleFonts.inter(
               fontSize: 15,
               fontWeight: FontWeight.bold,
@@ -285,11 +329,23 @@ class _VerifPembayaranState extends State<verif_pembayaran> {
           const SizedBox(height: 8),
 
           // Detail Tabel Rincian Dinamis
-          _buildDetailRow('Nominal Tagihan', item.nominalFormatted),
-          _buildDetailRow('Tanggal Transaksi', item.tanggalFormatted),
-          _buildDetailRow('Status Saat Ini', item.statusFormatted),
+          _buildDetailRow(
+            context.tr('Nominal Tagihan', 'Bill Amount'),
+            item.nominalFormatted,
+          ),
+          _buildDetailRow(
+            context.tr('Tanggal Transaksi', 'Transaction Date'),
+            _formatTanggal(item),
+          ),
+          _buildDetailRow(
+            context.tr('Status Saat Ini', 'Current Status'),
+            _formatStatus(context, item),
+          ),
           if (item.catatan != null && item.catatan!.trim().isNotEmpty)
-            _buildDetailRow('Catatan', item.catatan!),
+            _buildDetailRow(
+              context.tr('Catatan', 'Notes'),
+              item.catatan!,
+            ),
 
           const SizedBox(height: 12),
           const Divider(color: Color(0xFFCCCCCC), thickness: 2),
@@ -297,7 +353,7 @@ class _VerifPembayaranState extends State<verif_pembayaran> {
 
           // Judul Bukti Pembayaran
           Text(
-            'Bukti Pembayaran',
+            context.tr('Bukti Pembayaran', 'Payment Proof'),
             style: GoogleFonts.inter(
               fontSize: 15,
               fontWeight: FontWeight.bold,
@@ -367,7 +423,10 @@ class _VerifPembayaranState extends State<verif_pembayaran> {
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
-                                    'Gagal memuat\ngambar',
+                                    context.tr(
+                                      'Gagal memuat\ngambar',
+                                      'Failed to load\nimage',
+                                    ),
                                     textAlign: TextAlign.center,
                                     style: GoogleFonts.inter(
                                       fontSize: 10,
@@ -421,7 +480,10 @@ class _VerifPembayaranState extends State<verif_pembayaran> {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'Ketuk gambar untuk memperbesar',
+                        context.tr(
+                          'Ketuk gambar untuk memperbesar',
+                          'Tap image to zoom',
+                        ),
                         style: GoogleFonts.inter(
                           fontSize: 12,
                           color: Colors.grey[600],
@@ -445,7 +507,10 @@ class _VerifPembayaranState extends State<verif_pembayaran> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Belum ada foto bukti pembayaran',
+                    context.tr(
+                      'Belum ada foto bukti pembayaran',
+                      'No payment proof photo yet',
+                    ),
                     style: GoogleFonts.inter(
                       fontSize: 13,
                       color: Colors.grey[600],
@@ -494,7 +559,12 @@ class _VerifPembayaranState extends State<verif_pembayaran> {
                       return Container(
                         padding: const EdgeInsets.all(20),
                         color: Colors.white,
-                        child: const Text('Gagal memuat gambar bukti transfer.'),
+                        child: Text(
+                          context.tr(
+                            'Gagal memuat gambar bukti transfer.',
+                            'Failed to load transfer receipt image.',
+                          ),
+                        ),
                       );
                     },
                   ),
@@ -549,7 +619,7 @@ class _VerifPembayaranState extends State<verif_pembayaran> {
   }
 
   // Tombol Tolak (Outline) dan Terima (Kuning Solid)
-  Widget _buildActionButtons(Pembayaran item) {
+  Widget _buildActionButtons(BuildContext context, Pembayaran item) {
     return Row(
       children: [
         // Tombol Tolak
@@ -569,7 +639,7 @@ class _VerifPembayaranState extends State<verif_pembayaran> {
                 ),
               ),
               child: Text(
-                'Tolak',
+                context.tr('Tolak', 'Reject'),
                 style: GoogleFonts.inter(
                   color: const Color(0xFFFFB22C),
                   fontSize: 16,
@@ -599,7 +669,7 @@ class _VerifPembayaranState extends State<verif_pembayaran> {
                 ),
               ),
               child: Text(
-                'Terima',
+                context.tr('Terima', 'Approve'),
                 style: GoogleFonts.inter(
                   color: Colors.black,
                   fontSize: 16,

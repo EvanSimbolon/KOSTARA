@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:kostara/config/app_locale.dart';
 import 'package:kostara/data/services/auth_service.dart';
 import 'package:kostara/routing/app_routes.dart';
 import 'package:kostara/ui/core/themes/app_colors.dart';
@@ -38,13 +39,22 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       if (!mounted) return;
       showSnack(
         context,
-        'Kata sandi berhasil diperbarui. Silakan masuk kembali.',
+        kostaraTr(
+          'Kata sandi berhasil diperbarui. Silakan masuk kembali.',
+          'Password updated successfully. Please sign in again.',
+        ),
       );
       Navigator.of(context)
           .pushNamedAndRemoveUntil(AppRoutes.landing, (route) => false);
     } catch (error) {
       if (!mounted) return;
-      showSnack(context, 'Gagal memperbarui kata sandi: $error');
+      showSnack(
+        context,
+        kostaraTr(
+          'Gagal memperbarui kata sandi: $error',
+          'Failed to update password: $error',
+        ),
+      );
     } finally {
       if (mounted) setState(() => _memuat = false);
     }
@@ -64,7 +74,10 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
             padding: const EdgeInsets.all(16),
             child: Column(
               children: [
-                PageHeader('Kata Sandi Baru', onBack: _kembali),
+                PageHeader(
+                  context.tr('Kata Sandi Baru', 'New Password'),
+                  onBack: _kembali,
+                ),
                 const SizedBox(height: 24),
                 SectionCard(
                   children: [
@@ -73,16 +86,22 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'Buat kata sandi baru untuk akun Anda.',
-                            style: TextStyle(fontSize: 12),
+                          Text(
+                            context.tr(
+                              'Buat kata sandi baru untuk akun Anda.',
+                              'Create a new password for your account.',
+                            ),
+                            style: const TextStyle(fontSize: 12),
                           ),
                           const SizedBox(height: 16),
                           TextFormField(
                             controller: _sandiBaru,
                             obscureText: !_lihatSandi,
                             decoration: fieldDecoration(
-                              hint: 'Kata sandi baru',
+                              hint: context.tr(
+                                'Kata sandi baru',
+                                'New password',
+                              ),
                               suffix: IconButton(
                                 onPressed: () =>
                                     setState(() => _lihatSandi = !_lihatSandi),
@@ -96,7 +115,10 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                             ),
                             validator: (value) {
                               if ((value ?? '').length < 6) {
-                                return 'Minimal 6 karakter';
+                                return kostaraTr(
+                                  'Minimal 6 karakter',
+                                  'Minimum 6 characters',
+                                );
                               }
                               return null;
                             },
@@ -106,11 +128,17 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                             controller: _konfirmasi,
                             obscureText: !_lihatSandi,
                             decoration: fieldDecoration(
-                              hint: 'Konfirmasi kata sandi baru',
+                              hint: context.tr(
+                                'Konfirmasi kata sandi baru',
+                                'Confirm new password',
+                              ),
                             ),
                             validator: (value) {
                               if (value != _sandiBaru.text) {
-                                return 'Konfirmasi tidak sama';
+                                return kostaraTr(
+                                  'Konfirmasi tidak sama',
+                                  'Confirmation does not match',
+                                );
                               }
                               return null;
                             },
@@ -134,7 +162,12 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                                         color: Colors.white,
                                       ),
                                     )
-                                  : const Text('Simpan Kata Sandi'),
+                                  : Text(
+                                      context.tr(
+                                        'Simpan Kata Sandi',
+                                        'Save Password',
+                                      ),
+                                    ),
                             ),
                           ),
                         ],

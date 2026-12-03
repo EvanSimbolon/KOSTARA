@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -95,4 +95,35 @@ class KostaraLocaleService extends ChangeNotifier {
     _loaded = false;
     notifyListeners();
   }
+}
+
+/// InheritedNotifier yang menyiarkan perubahan bahasa ke seluruh route dan
+/// widget turunan di dalam `MaterialApp` secara real-time.
+class KostaraLocaleScope extends InheritedNotifier<KostaraLocaleService> {
+  const KostaraLocaleScope({
+    super.key,
+    required super.child,
+    required KostaraLocaleService notifier,
+  }) : super(notifier: notifier);
+
+  static KostaraLocaleService of(BuildContext context) {
+    final scope =
+        context.dependOnInheritedWidgetOfExactType<KostaraLocaleScope>();
+    return scope?.notifier ?? KostaraLocaleService.instance;
+  }
+}
+
+/// Helper ergonomis agar widget mana pun dapat menerjemahkan teks sekaligus
+/// berlangganan otomatis terhadap perubahan bahasa aktif melalui `context`.
+extension KostaraTrExtension on BuildContext {
+  String tr(String idText, String enText) {
+    return KostaraLocaleScope.of(this).tr(idText, enText);
+  }
+
+  bool get isEnglish => KostaraLocaleScope.of(this).isEnglish;
+}
+
+/// Helper non-context untuk callback async, SnackBar, atau helper tanpa BuildContext.
+String kostaraTr(String idText, String enText) {
+  return KostaraLocaleService.instance.tr(idText, enText);
 }

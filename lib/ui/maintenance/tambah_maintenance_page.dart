@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:kostara/config/app_locale.dart';
 import 'package:kostara/ui/core/motion/kostara_motion.dart';
 import 'package:kostara/ui/core/ui/kostara_form_kit.dart';
 
@@ -68,7 +69,10 @@ class _TambahMaintenancePageState
       });
 
       _showMessage(
-        'Gagal mengambil data kamar: $e',
+        kostaraTr(
+          'Gagal mengambil data kamar: $e',
+          'Failed to load room data: $e',
+        ),
       );
     }
   }
@@ -92,7 +96,7 @@ class _TambahMaintenancePageState
   Future<void> _simpan() async {
     if (_selectedKamarId == null) {
       _showMessage(
-        'Silakan pilih kamar.',
+        kostaraTr('Silakan pilih kamar.', 'Please select a room.'),
       );
       return;
     }
@@ -102,7 +106,10 @@ class _TambahMaintenancePageState
 
     if (jenis.isEmpty) {
       _showMessage(
-        'Jenis perawatan harus diisi.',
+        kostaraTr(
+          'Jenis perawatan harus diisi.',
+          'Maintenance type is required.',
+        ),
       );
       return;
     }
@@ -157,7 +164,10 @@ class _TambahMaintenancePageState
       if (!mounted) return;
 
       _showMessage(
-        'Gagal menambahkan maintenance: $e',
+        kostaraTr(
+          'Gagal menambahkan maintenance: $e',
+          'Failed to add maintenance: $e',
+        ),
       );
     } finally {
       if (mounted) {
@@ -217,6 +227,25 @@ class _TambahMaintenancePageState
     };
   }
 
+  String _statusLabel(BuildContext context, String status) {
+    return switch (status.toLowerCase()) {
+      'terjadwal' => context.tr('Terjadwal', 'Scheduled'),
+      'proses' => context.tr('Proses', 'In Progress'),
+      'selesai' => context.tr('Selesai', 'Completed'),
+      'dibatalkan' => context.tr('Dibatalkan', 'Cancelled'),
+      _ => status,
+    };
+  }
+
+  String _displayTipeKamar(BuildContext context, String? tipe) {
+    final trimmed = (tipe ?? '').trim();
+    if (trimmed.isEmpty) return '-';
+    if (trimmed.toLowerCase() == 'standar') {
+      return context.tr('Standar', 'Standard');
+    }
+    return trimmed;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -224,15 +253,18 @@ class _TambahMaintenancePageState
       bottomNavigationBar: _isLoading
           ? null
           : KostaraFormBottomBar(
-              primaryLabel: 'Simpan Jadwal',
+              primaryLabel: context.tr('Simpan Jadwal', 'Save Schedule'),
               isLoading: _isSaving,
               onPrimaryPressed: _simpan,
             ),
       body: Column(
         children: [
-          const KostaraFormHeader(
-            title: 'Tambah Maintenance',
-            subtitle: 'Buat jadwal perawatan atau perbaikan kamar',
+          KostaraFormHeader(
+            title: context.tr('Tambah Maintenance', 'Add Maintenance'),
+            subtitle: context.tr(
+              'Buat jadwal perawatan atau perbaikan kamar',
+              'Create a room maintenance or repair schedule',
+            ),
           ),
           Expanded(
             child: _isLoading
@@ -247,11 +279,14 @@ class _TambahMaintenancePageState
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         KostaraFormSectionCard(
-                          title: 'Detail Perawatan',
+                          title: context.tr(
+                            'Detail Perawatan',
+                            'Maintenance Details',
+                          ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const KostaraFieldLabel('Kamar'),
+                              KostaraFieldLabel(context.tr('Kamar', 'Room')),
                               const SizedBox(height: 8),
                               DropdownButtonFormField<String>(
                                 initialValue: _selectedKamarId,
@@ -267,15 +302,21 @@ class _TambahMaintenancePageState
                                 ),
                                 decoration: kostaraInputDecoration(
                                   hintText: _daftarKamar.isEmpty
-                                      ? 'Belum ada kamar pada kos Anda'
-                                      : 'Pilih kamar',
+                                      ? context.tr(
+                                          'Belum ada kamar pada kos Anda',
+                                          'No rooms in your boarding house yet',
+                                        )
+                                      : context.tr(
+                                          'Pilih kamar',
+                                          'Select room',
+                                        ),
                                   prefixIcon: Icons.meeting_room_outlined,
                                 ),
                                 items: _daftarKamar.map((kamar) {
                                   return DropdownMenuItem<String>(
                                     value: kamar.id,
                                     child: Text(
-                                      '${kamar.nomorKamar} · ${kamar.tipeKamar ?? '-'}',
+                                      '${kamar.nomorKamar} · ${_displayTipeKamar(context, kamar.tipeKamar)}',
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                   );
@@ -289,7 +330,12 @@ class _TambahMaintenancePageState
                                       },
                               ),
                               const SizedBox(height: 16),
-                              const KostaraFieldLabel('Jenis Perawatan'),
+                              KostaraFieldLabel(
+                                context.tr(
+                                  'Jenis Perawatan',
+                                  'Maintenance Type',
+                                ),
+                              ),
                               const SizedBox(height: 8),
                               TextField(
                                 controller: _jenisController,
@@ -300,12 +346,20 @@ class _TambahMaintenancePageState
                                   color: KostaraFormColors.primaryText,
                                 ),
                                 decoration: kostaraInputDecoration(
-                                  hintText: 'Contoh: Servis AC, Perbaikan kran',
+                                  hintText: context.tr(
+                                    'Contoh: Servis AC, Perbaikan kran',
+                                    'Example: AC service, Faucet repair',
+                                  ),
                                   prefixIcon: Icons.handyman_outlined,
                                 ),
                               ),
                               const SizedBox(height: 16),
-                              const KostaraFieldLabel('Tanggal Perawatan'),
+                              KostaraFieldLabel(
+                                context.tr(
+                                  'Tanggal Perawatan',
+                                  'Maintenance Date',
+                                ),
+                              ),
                               const SizedBox(height: 8),
                               KostaraPressable(
                                 enabled: !_isSaving,
@@ -337,8 +391,8 @@ class _TambahMaintenancePageState
                                 ),
                               ),
                               const SizedBox(height: 16),
-                              const KostaraFieldLabel(
-                                'Teknisi',
+                              KostaraFieldLabel(
+                                context.tr('Teknisi', 'Technician'),
                                 optional: true,
                               ),
                               const SizedBox(height: 8),
@@ -351,7 +405,10 @@ class _TambahMaintenancePageState
                                   color: KostaraFormColors.primaryText,
                                 ),
                                 decoration: kostaraInputDecoration(
-                                  hintText: 'Nama teknisi atau vendor',
+                                  hintText: context.tr(
+                                    'Nama teknisi atau vendor',
+                                    'Technician or vendor name',
+                                  ),
                                   prefixIcon: Icons.engineering_outlined,
                                 ),
                               ),
@@ -360,25 +417,28 @@ class _TambahMaintenancePageState
                         ),
                         const SizedBox(height: 14),
                         KostaraFormSectionCard(
-                          title: 'Status & Catatan',
+                          title: context.tr(
+                            'Status & Catatan',
+                            'Status & Notes',
+                          ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const KostaraFieldLabel('Status'),
+                              KostaraFieldLabel(context.tr('Status', 'Status')),
                               const SizedBox(height: 10),
                               KostaraPillSelector<String>(
                                 options: _statusOptions,
                                 selected: _selectedStatus,
                                 enabled: !_isSaving,
-                                labelBuilder: (v) => v,
+                                labelBuilder: (v) => _statusLabel(context, v),
                                 activeColorBuilder: _statusActiveColor,
                                 onSelected: (value) {
                                   setState(() => _selectedStatus = value);
                                 },
                               ),
                               const SizedBox(height: 16),
-                              const KostaraFieldLabel(
-                                'Catatan',
+                              KostaraFieldLabel(
+                                context.tr('Catatan', 'Notes'),
                                 optional: true,
                               ),
                               const SizedBox(height: 8),
@@ -391,8 +451,10 @@ class _TambahMaintenancePageState
                                   color: KostaraFormColors.primaryText,
                                 ),
                                 decoration: kostaraInputDecoration(
-                                  hintText:
-                                      'Contoh: Pukul 10:00 WIB - Teknisi AC datang',
+                                  hintText: context.tr(
+                                    'Contoh: Pukul 10:00 WIB - Teknisi AC datang',
+                                    'Example: 10:00 AM - AC technician arrives',
+                                  ),
                                   prefixIcon: Icons.notes_rounded,
                                 ),
                               ),

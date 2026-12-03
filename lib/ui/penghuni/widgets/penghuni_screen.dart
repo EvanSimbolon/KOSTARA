@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:kostara/config/app_locale.dart';
 import 'package:kostara/domain/models/penghuni.dart';
 import 'package:kostara/routing/app_routes.dart';
 import 'package:kostara/ui/core/ui/kostara_confirm_dialog.dart';
@@ -10,6 +11,7 @@ class data_penghuni extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    KostaraLocaleScope.of(context);
     return const TenantDataScreen();
   }
 }
@@ -24,6 +26,58 @@ class TenantDataScreen extends StatefulWidget {
 class _TenantDataScreenState extends State<TenantDataScreen> {
   final TextEditingController _searchController = TextEditingController();
   final PenghuniViewModel _viewModel = PenghuniViewModel();
+
+  static const Map<String, String> _idToEnMonths = {
+    'Januari': 'January',
+    'Februari': 'February',
+    'Maret': 'March',
+    'April': 'April',
+    'Mei': 'May',
+    'Juni': 'June',
+    'Juli': 'July',
+    'Agustus': 'August',
+    'September': 'September',
+    'Oktober': 'October',
+    'November': 'November',
+    'Desember': 'December',
+  };
+
+  String _localizeErrorMessage(BuildContext context, String raw) {
+    if (raw == 'Gagal memuat data penghuni.') {
+      return context.tr(
+        'Gagal memuat data penghuni.',
+        'Failed to load tenant data.',
+      );
+    }
+    return raw;
+  }
+
+  String _formatRoomDetails(BuildContext context, String raw) {
+    var result = raw.replaceFirst(
+      RegExp(r'^Kamar\b'),
+      context.tr('Kamar', 'Room'),
+    );
+    final toEnglish = context.isEnglish;
+    for (final entry in _idToEnMonths.entries) {
+      if (toEnglish) {
+        result = result.replaceAll(RegExp('\\b${entry.key}\\b'), entry.value);
+      } else {
+        result = result.replaceAll(RegExp('\\b${entry.value}\\b'), entry.key);
+      }
+    }
+    return result;
+  }
+
+  String _formatStatus(BuildContext context, String raw) {
+    return switch (raw.trim().toLowerCase()) {
+      'aktif' => context.tr('Aktif', 'Active'),
+      'tidak aktif' || 'nonaktif' => context.tr('Tidak Aktif', 'Inactive'),
+      'menunggu_mulai' || 'menunggu mulai' =>
+        context.tr('Menunggu Mulai', 'Pending Start'),
+      'selesai' => context.tr('Selesai', 'Ended'),
+      _ => raw,
+    };
+  }
 
   @override
   void initState() {
@@ -61,7 +115,7 @@ class _TenantDataScreenState extends State<TenantDataScreen> {
       ),
       body: Column(
         children: [
-          _buildHeader(),
+          _buildHeader(context),
           const SizedBox(height: 8),
           Expanded(
             child: _viewModel.isLoading
@@ -76,7 +130,10 @@ class _TenantDataScreenState extends State<TenantDataScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            _viewModel.errorMessage!,
+                            _localizeErrorMessage(
+                              context,
+                              _viewModel.errorMessage!,
+                            ),
                             textAlign: TextAlign.center,
                             style: GoogleFonts.inter(
                               color: const Color(0xFFB3261E),
@@ -87,7 +144,7 @@ class _TenantDataScreenState extends State<TenantDataScreen> {
                           ElevatedButton.icon(
                             onPressed: _viewModel.load,
                             icon: const Icon(Icons.refresh, size: 18),
-                            label: const Text('Coba Lagi'),
+                            label: Text(context.tr('Coba Lagi', 'Try Again')),
                           ),
                         ],
                       ),
@@ -102,7 +159,10 @@ class _TenantDataScreenState extends State<TenantDataScreen> {
                               const SizedBox(height: 120),
                               Center(
                                 child: Text(
-                                  'Tidak ada data penghuni aktif',
+                                  context.tr(
+                                    'Tidak ada data penghuni aktif',
+                                    'No active tenants found',
+                                  ),
                                   style: GoogleFonts.inter(
                                     color: Colors.black54,
                                   ),
@@ -117,7 +177,10 @@ class _TenantDataScreenState extends State<TenantDataScreen> {
                             ),
                             itemCount: filteredTenants.length,
                             itemBuilder: (context, index) {
-                              return _buildTenantCard(filteredTenants[index]);
+                              return _buildTenantCard(
+                                context,
+                                filteredTenants[index],
+                              );
                             },
                           ),
                   ),
@@ -127,7 +190,7 @@ class _TenantDataScreenState extends State<TenantDataScreen> {
     );
   }
 
-  Widget _buildHeader() {
+  Widget _buildHeader(BuildContext context) {
     final double statusBarHeight = MediaQuery.of(context).padding.top;
 
     return Stack(
@@ -167,7 +230,7 @@ class _TenantDataScreenState extends State<TenantDataScreen> {
               ),
               const SizedBox(width: 4),
               Text(
-                'Data Penghuni',
+                context.tr('Data Penghuni', 'Tenant Data'),
                 style: GoogleFonts.inter(
                   color: Colors.white,
                   fontSize: 20,
@@ -205,7 +268,10 @@ class _TenantDataScreenState extends State<TenantDataScreen> {
                 color: const Color(0xFF222222),
               ),
               decoration: InputDecoration(
-                hintText: 'Cari Nama / Nomor Kamar',
+                hintText: context.tr(
+                  'Cari Nama / Nomor Kamar',
+                  'Search Name / Room Number',
+                ),
                 hintStyle: GoogleFonts.inter(
                   color: const Color(0xFF9E8E78),
                   fontSize: 14,
@@ -228,11 +294,13 @@ class _TenantDataScreenState extends State<TenantDataScreen> {
   Future<void> _konfirmasiHapusPenghuni(Penghuni tenant) async {
     final yakin = await showKostaraConfirmDialog(
       context: context,
-      title: 'Hapus Penghuni?',
-      message:
-          'Data penghuni ${tenant.nama} akan dinonaktifkan dan dihapus secara permanen dari daftar penghuni.',
-      confirmLabel: 'Hapus',
-      cancelLabel: 'Batal',
+      title: kostaraTr('Hapus Penghuni?', 'Remove Tenant?'),
+      message: kostaraTr(
+        'Data penghuni ${tenant.nama} akan dinonaktifkan dan dihapus secara permanen dari daftar penghuni.',
+        'Tenant data for ${tenant.nama} will be deactivated and permanently removed from the tenant list.',
+      ),
+      confirmLabel: kostaraTr('Hapus', 'Delete'),
+      cancelLabel: kostaraTr('Batal', 'Cancel'),
       tone: KostaraDialogTone.destructive,
     );
     if (yakin != true) return;
@@ -243,14 +311,20 @@ class _TenantDataScreenState extends State<TenantDataScreen> {
       SnackBar(
         content: Text(
           berhasil
-              ? '${tenant.nama} berhasil dihapus dari daftar penghuni'
-              : 'Gagal menghapus penghuni. Pastikan migrasi database sudah dijalankan.',
+              ? kostaraTr(
+                  '${tenant.nama} berhasil dihapus dari daftar penghuni',
+                  '${tenant.nama} has been removed from the tenant list',
+                )
+              : kostaraTr(
+                  'Gagal menghapus penghuni. Pastikan migrasi database sudah dijalankan.',
+                  'Failed to remove tenant. Please ensure database migrations have been applied.',
+                ),
         ),
       ),
     );
   }
 
-  Widget _buildTenantCard(Penghuni tenant) {
+  Widget _buildTenantCard(BuildContext context, Penghuni tenant) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(14),
@@ -292,7 +366,7 @@ class _TenantDataScreenState extends State<TenantDataScreen> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  tenant.roomDetails,
+                  _formatRoomDetails(context, tenant.roomDetails),
                   style: GoogleFonts.inter(
                     fontSize: 10,
                     fontWeight: FontWeight.bold,
@@ -301,7 +375,7 @@ class _TenantDataScreenState extends State<TenantDataScreen> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  tenant.status,
+                  _formatStatus(context, tenant.status),
                   style: GoogleFonts.inter(
                     fontSize: 13,
                     fontWeight: FontWeight.bold,
@@ -313,7 +387,7 @@ class _TenantDataScreenState extends State<TenantDataScreen> {
           ),
           if (tenant.penyewaanId != null)
             IconButton(
-              tooltip: 'Nonaktifkan & Hapus',
+              tooltip: context.tr('Nonaktifkan & Hapus', 'Deactivate & Remove'),
               onPressed: () => _konfirmasiHapusPenghuni(tenant),
               icon: const Icon(
                 Icons.delete_outline,

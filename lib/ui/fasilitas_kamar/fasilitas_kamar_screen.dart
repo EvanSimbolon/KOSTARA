@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:kostara/config/app_locale.dart';
 
 import '../../data/services/fasilitas_kamar_service.dart';
 import '../../domain/models/jenis_fasilitas_model.dart';
@@ -65,7 +66,7 @@ class _FasilitasKamarPageState extends State<FasilitasKamarPage> {
 
       setState(() {
         _isLoading = false;
-        _errorMessage = 'Gagal mengambil daftar fasilitas.\n\n${_cleanError(e)}';
+        _errorMessage = _cleanError(e);
       });
     }
   }
@@ -93,6 +94,7 @@ class _FasilitasKamarPageState extends State<FasilitasKamarPage> {
       return Icons.bed_rounded;
     }
     if (lower.contains('kamar mandi') ||
+        lower.contains('bathroom') ||
         lower.contains('shower') ||
         lower.contains('toilet') ||
         lower.contains('wc')) {
@@ -103,26 +105,35 @@ class _FasilitasKamarPageState extends State<FasilitasKamarPage> {
     }
     if (lower.contains('meja') ||
         lower.contains('belajar') ||
-        lower.contains('kerja')) {
+        lower.contains('kerja') ||
+        lower.contains('desk') ||
+        lower.contains('table')) {
       return Icons.desk_rounded;
     }
     if (lower.contains('lemari') ||
         lower.contains('rak') ||
-        lower.contains('pakaian')) {
+        lower.contains('pakaian') ||
+        lower.contains('wardrobe') ||
+        lower.contains('closet')) {
       return Icons.door_sliding_outlined;
     }
-    if (lower.contains('kipas')) {
+    if (lower.contains('kipas') || lower.contains('fan')) {
       return Icons.air_rounded;
     }
-    if (lower.contains('kulkas')) {
+    if (lower.contains('kulkas') ||
+        lower.contains('fridge') ||
+        lower.contains('refrigerator')) {
       return Icons.kitchen_rounded;
     }
     if (lower.contains('parkir') ||
+        lower.contains('parking') ||
         lower.contains('motor') ||
         lower.contains('mobil')) {
       return Icons.local_parking_rounded;
     }
-    if (lower.contains('dapur') || lower.contains('kompor')) {
+    if (lower.contains('dapur') ||
+        lower.contains('kompor') ||
+        lower.contains('kitchen')) {
       return Icons.soup_kitchen_outlined;
     }
     return Icons.chair_alt_rounded;
@@ -139,7 +150,10 @@ class _FasilitasKamarPageState extends State<FasilitasKamarPage> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          'Fasilitas "${hasil.namaFasilitas}" berhasil ditambahkan.',
+          kostaraTr(
+            'Fasilitas "${hasil.namaFasilitas}" berhasil ditambahkan.',
+            'Facility "${hasil.namaFasilitas}" was added successfully.',
+          ),
         ),
         backgroundColor: const Color(0xFF2E7D32),
       ),
@@ -160,7 +174,10 @@ class _FasilitasKamarPageState extends State<FasilitasKamarPage> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          'Fasilitas "${hasil.namaFasilitas}" berhasil diperbarui.',
+          kostaraTr(
+            'Fasilitas "${hasil.namaFasilitas}" berhasil diperbarui.',
+            'Facility "${hasil.namaFasilitas}" was updated successfully.',
+          ),
         ),
         backgroundColor: const Color(0xFF2E7D32),
       ),
@@ -172,11 +189,13 @@ class _FasilitasKamarPageState extends State<FasilitasKamarPage> {
   Future<void> _hapusFasilitas(JenisFasilitasModel item) async {
     final konfirmasi = await showKostaraConfirmDialog(
       context: context,
-      title: 'Hapus Fasilitas?',
-      message:
-          'Fasilitas "${item.namaFasilitas}" akan dihapus dari daftar master dan tidak tersedia untuk kamar baru.',
-      confirmLabel: 'Hapus',
-      cancelLabel: 'Batal',
+      title: kostaraTr('Hapus Fasilitas?', 'Delete Facility?'),
+      message: kostaraTr(
+        'Fasilitas "${item.namaFasilitas}" akan dihapus dari daftar master dan tidak tersedia untuk kamar baru.',
+        'Facility "${item.namaFasilitas}" will be removed from the master list and will no longer be available for new rooms.',
+      ),
+      confirmLabel: kostaraTr('Hapus', 'Delete'),
+      cancelLabel: kostaraTr('Batal', 'Cancel'),
       tone: KostaraDialogTone.destructive,
     );
 
@@ -189,7 +208,10 @@ class _FasilitasKamarPageState extends State<FasilitasKamarPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Fasilitas "${item.namaFasilitas}" berhasil dihapus.',
+            kostaraTr(
+              'Fasilitas "${item.namaFasilitas}" berhasil dihapus.',
+              'Facility "${item.namaFasilitas}" was deleted successfully.',
+            ),
           ),
           backgroundColor: const Color(0xFF2E7D32),
         ),
@@ -267,12 +289,12 @@ class _FasilitasKamarPageState extends State<FasilitasKamarPage> {
                   ),
                 ),
                 const SizedBox(width: 12),
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'Daftar Fasilitas',
+                    context.tr('Daftar Fasilitas', 'Facilities List'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
+                    style: const TextStyle(
                       color: Colors.white,
                       fontSize: 20,
                       fontWeight: FontWeight.bold,
@@ -317,9 +339,12 @@ class _FasilitasKamarPageState extends State<FasilitasKamarPage> {
                             onChanged: (value) {
                               setState(() => _searchQuery = value);
                             },
-                            decoration: const InputDecoration(
-                              hintText: 'Cari nama atau deskripsi fasilitas',
-                              hintStyle: TextStyle(
+                            decoration: InputDecoration(
+                              hintText: context.tr(
+                                'Cari nama atau deskripsi fasilitas',
+                                'Search facility name or description',
+                              ),
+                              hintStyle: const TextStyle(
                                 color: Color(0xFF888888),
                                 fontSize: 13,
                               ),
@@ -346,7 +371,7 @@ class _FasilitasKamarPageState extends State<FasilitasKamarPage> {
                 ),
                 const SizedBox(width: 10),
                 Tooltip(
-                  message: 'Tambah Fasilitas',
+                  message: context.tr('Tambah Fasilitas', 'Add Facility'),
                   child: Material(
                     color: const Color(0xFFFFB22C),
                     borderRadius: BorderRadius.circular(12),
@@ -396,7 +421,10 @@ class _FasilitasKamarPageState extends State<FasilitasKamarPage> {
               ),
               const SizedBox(height: 12),
               Text(
-                _errorMessage!,
+                context.tr(
+                  'Gagal mengambil daftar fasilitas.\n\n$_errorMessage',
+                  'Failed to load facilities list.\n\n$_errorMessage',
+                ),
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: Color(0xFF333333)),
               ),
@@ -404,7 +432,7 @@ class _FasilitasKamarPageState extends State<FasilitasKamarPage> {
               ElevatedButton.icon(
                 onPressed: _loadData,
                 icon: const Icon(Icons.refresh),
-                label: const Text('Coba Lagi'),
+                label: Text(context.tr('Coba Lagi', 'Try Again')),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF753924),
                   foregroundColor: Colors.white,
@@ -430,20 +458,26 @@ class _FasilitasKamarPageState extends State<FasilitasKamarPage> {
               color: Color(0xFFB57514),
             ),
             const SizedBox(height: 14),
-            const Text(
-              'Belum ada fasilitas terdaftar.',
+            Text(
+              context.tr(
+                'Belum ada fasilitas terdaftar.',
+                'No facilities registered yet.',
+              ),
               textAlign: TextAlign.center,
-              style: TextStyle(
+              style: const TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
                 color: Color(0xFF753924),
               ),
             ),
             const SizedBox(height: 8),
-            const Text(
-              'Tambahkan fasilitas di sini agar otomatis tersedia di dropdown saat menambah atau mengedit kamar.',
+            Text(
+              context.tr(
+                'Tambahkan fasilitas di sini agar otomatis tersedia di dropdown saat menambah atau mengedit kamar.',
+                'Add facilities here so they are automatically available in the dropdown when adding or editing rooms.',
+              ),
               textAlign: TextAlign.center,
-              style: TextStyle(
+              style: const TextStyle(
                 fontSize: 13,
                 color: Colors.black54,
               ),
@@ -453,9 +487,9 @@ class _FasilitasKamarPageState extends State<FasilitasKamarPage> {
               child: ElevatedButton.icon(
                 onPressed: _bukaTambahFasilitas,
                 icon: const Icon(Icons.add),
-                label: const Text(
-                  'Tambah Fasilitas',
-                  style: TextStyle(fontWeight: FontWeight.bold),
+                label: Text(
+                  context.tr('Tambah Fasilitas', 'Add Facility'),
+                  style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFFFFB22C),
@@ -488,7 +522,10 @@ class _FasilitasKamarPageState extends State<FasilitasKamarPage> {
               ),
               const SizedBox(height: 12),
               Text(
-                'Fasilitas "$_searchQuery" tidak ditemukan.',
+                context.tr(
+                  'Fasilitas "$_searchQuery" tidak ditemukan.',
+                  'Facility "$_searchQuery" not found.',
+                ),
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 15,
@@ -505,7 +542,7 @@ class _FasilitasKamarPageState extends State<FasilitasKamarPage> {
                 style: TextButton.styleFrom(
                   foregroundColor: const Color(0xFF753924),
                 ),
-                child: const Text('Reset Pencarian'),
+                child: Text(context.tr('Reset Pencarian', 'Reset Search')),
               ),
             ],
           ),
@@ -525,7 +562,10 @@ class _FasilitasKamarPageState extends State<FasilitasKamarPage> {
           final deskripsiText = (item.deskripsi ?? '').trim();
           final subtitle = deskripsiText.isNotEmpty
               ? deskripsiText
-              : 'Tersedia untuk dipilih saat tambah/edit kamar';
+              : context.tr(
+                  'Tersedia untuk dipilih saat tambah/edit kamar',
+                  'Available to select when adding or editing rooms',
+                );
 
           return Card(
             color: Colors.white,
@@ -580,7 +620,7 @@ class _FasilitasKamarPageState extends State<FasilitasKamarPage> {
                   ),
                   const SizedBox(width: 4),
                   IconButton(
-                    tooltip: 'Edit Fasilitas',
+                    tooltip: context.tr('Edit Fasilitas', 'Edit Facility'),
                     onPressed: () => _bukaEditFasilitas(item),
                     icon: const Icon(
                       Icons.edit_outlined,
@@ -590,7 +630,7 @@ class _FasilitasKamarPageState extends State<FasilitasKamarPage> {
                     visualDensity: VisualDensity.compact,
                   ),
                   IconButton(
-                    tooltip: 'Hapus Fasilitas',
+                    tooltip: context.tr('Hapus Fasilitas', 'Delete Facility'),
                     onPressed: () => _hapusFasilitas(item),
                     icon: const Icon(
                       Icons.delete_outline,

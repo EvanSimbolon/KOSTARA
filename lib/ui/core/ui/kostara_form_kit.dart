@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:kostara/config/app_locale.dart';
 import 'package:kostara/data/services/fasilitas_kamar_service.dart';
 import 'package:kostara/domain/models/jenis_fasilitas_model.dart';
 import 'package:kostara/ui/core/motion/kostara_motion.dart';
@@ -40,6 +41,7 @@ class KostaraFormHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    KostaraLocaleScope.of(context);
     return SafeArea(
       bottom: false,
       child: Padding(
@@ -140,6 +142,7 @@ class KostaraFormSectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    KostaraLocaleScope.of(context);
     return Container(
       width: double.infinity,
       padding: padding,
@@ -201,6 +204,7 @@ class KostaraFieldLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final optionalText = context.tr('Opsional', 'Optional');
     return Row(
       children: [
         Text(
@@ -213,9 +217,9 @@ class KostaraFieldLabel extends StatelessWidget {
         ),
         if (optional) ...[
           const SizedBox(width: 6),
-          const Text(
-            'Opsional',
-            style: TextStyle(
+          Text(
+            optionalText,
+            style: const TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w500,
               color: KostaraFormColors.mutedText,
@@ -316,6 +320,7 @@ class KostaraPillSelector<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    KostaraLocaleScope.of(context);
     final duration = KostaraMotion.resolveDuration(
       context,
       const Duration(milliseconds: 180),
@@ -378,6 +383,7 @@ class KostaraRemovablePill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    KostaraLocaleScope.of(context);
     return Container(
       padding: const EdgeInsets.fromLTRB(13, 6, 8, 6),
       decoration: BoxDecoration(
@@ -433,6 +439,7 @@ class KostaraFormBottomBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    KostaraLocaleScope.of(context);
     return Container(
       decoration: const BoxDecoration(
         color: KostaraFormColors.background,
@@ -627,7 +634,12 @@ class _FormFasilitasBottomSheetState extends State<_FormFasilitasBottomSheet> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            _isEdit ? 'Edit Fasilitas' : 'Tambah Fasilitas',
+                            _isEdit
+                                ? context.tr('Edit Fasilitas', 'Edit Facility')
+                                : context.tr(
+                                    'Tambah Fasilitas',
+                                    'Add Facility',
+                                  ),
                             style: const TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w800,
@@ -638,8 +650,14 @@ class _FormFasilitasBottomSheetState extends State<_FormFasilitasBottomSheet> {
                           const SizedBox(height: 2),
                           Text(
                             _isEdit
-                                ? 'Perbarui nama atau keterangan fasilitas kos'
-                                : 'Fasilitas baru otomatis tersedia untuk semua kamar',
+                                ? context.tr(
+                                    'Perbarui nama atau keterangan fasilitas kos',
+                                    'Update the name or description of the boarding house facility',
+                                  )
+                                : context.tr(
+                                    'Fasilitas baru otomatis tersedia untuk semua kamar',
+                                    'New facilities are automatically available for all rooms',
+                                  ),
                             style: const TextStyle(
                               fontSize: 12.5,
                               color: KostaraFormColors.mutedText,
@@ -685,7 +703,9 @@ class _FormFasilitasBottomSheetState extends State<_FormFasilitasBottomSheet> {
                   ],
                 ),
                 const SizedBox(height: 18),
-                const KostaraFieldLabel('Nama Fasilitas'),
+                KostaraFieldLabel(
+                  context.tr('Nama Fasilitas', 'Facility Name'),
+                ),
                 const SizedBox(height: 8),
                 TextFormField(
                   controller: _namaController,
@@ -698,18 +718,27 @@ class _FormFasilitasBottomSheetState extends State<_FormFasilitasBottomSheet> {
                     color: KostaraFormColors.primaryText,
                   ),
                   decoration: kostaraInputDecoration(
-                    hintText: 'Contoh: AC, WiFi, Lemari',
+                    hintText: context.tr(
+                      'Contoh: AC, WiFi, Lemari',
+                      'Example: AC, WiFi, Wardrobe',
+                    ),
                     prefixIcon: Icons.chair_alt_rounded,
                   ),
                   validator: (value) {
                     if (value == null || value.trim().isEmpty) {
-                      return 'Nama fasilitas wajib diisi.';
+                      return kostaraTr(
+                        'Nama fasilitas wajib diisi.',
+                        'Facility name is required.',
+                      );
                     }
                     return null;
                   },
                 ),
                 const SizedBox(height: 14),
-                const KostaraFieldLabel('Deskripsi', optional: true),
+                KostaraFieldLabel(
+                  context.tr('Deskripsi', 'Description'),
+                  optional: true,
+                ),
                 const SizedBox(height: 8),
                 TextFormField(
                   controller: _deskripsiController,
@@ -722,7 +751,10 @@ class _FormFasilitasBottomSheetState extends State<_FormFasilitasBottomSheet> {
                     color: KostaraFormColors.primaryText,
                   ),
                   decoration: kostaraInputDecoration(
-                    hintText: 'Keterangan singkat fasilitas (opsional)',
+                    hintText: context.tr(
+                      'Keterangan singkat fasilitas (opsional)',
+                      'Brief description of the facility (optional)',
+                    ),
                     prefixIcon: Icons.notes_rounded,
                   ),
                 ),
@@ -775,7 +807,15 @@ class _FormFasilitasBottomSheetState extends State<_FormFasilitasBottomSheet> {
                               ),
                             )
                           : Text(
-                              _isEdit ? 'Simpan Perubahan' : 'Simpan Fasilitas',
+                              _isEdit
+                                  ? context.tr(
+                                      'Simpan Perubahan',
+                                      'Save Changes',
+                                    )
+                                  : context.tr(
+                                      'Simpan Fasilitas',
+                                      'Save Facility',
+                                    ),
                               style: const TextStyle(
                                 fontSize: 14.5,
                                 fontWeight: FontWeight.w700,

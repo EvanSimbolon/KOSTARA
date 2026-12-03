@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:kostara/config/app_locale.dart';
 import 'package:kostara/ui/core/motion/kostara_motion.dart';
 import 'package:kostara/ui/core/ui/kostara_confirm_dialog.dart';
 
@@ -83,24 +84,27 @@ class _MaintenancePageState
 
       setState(() {
         _isLoading = false;
-        _errorMessage =
-        'Gagal mengambil data maintenance: $e';
+        _errorMessage = e.toString();
       });
     }
   }
 
-  String namaKamar(String kamarId) {
+  String namaKamar(BuildContext context, String kamarId) {
     for (final kamar in _daftarKamar) {
       if (kamar.id == kamarId) {
         final nomor = kamar.nomorKamar.trim();
         if (nomor.toLowerCase().startsWith('kamar')) {
+          final suffix = nomor.substring(5).trim();
+          if (suffix.isNotEmpty) {
+            return context.tr(nomor, 'Room $suffix');
+          }
           return nomor;
         }
-        return 'Kamar $nomor';
+        return context.tr('Kamar $nomor', 'Room $nomor');
       }
     }
 
-    return 'Kamar tidak diketahui';
+    return context.tr('Kamar tidak diketahui', 'Unknown room');
   }
 
   Future<void> _tambahMaintenance() async {
@@ -144,11 +148,16 @@ class _MaintenancePageState
       ) async {
     final konfirmasi = await showKostaraConfirmDialog(
       context: context,
-      title: 'Hapus Jadwal Maintenance?',
-      message:
-          'Data jadwal perawatan ini akan dihapus secara permanen dan tidak dapat dipulihkan.',
-      confirmLabel: 'Hapus',
-      cancelLabel: 'Batal',
+      title: kostaraTr(
+        'Hapus Jadwal Maintenance?',
+        'Delete Maintenance Schedule?',
+      ),
+      message: kostaraTr(
+        'Data jadwal perawatan ini akan dihapus secara permanen dan tidak dapat dipulihkan.',
+        'This maintenance schedule will be permanently deleted and cannot be restored.',
+      ),
+      confirmLabel: kostaraTr('Hapus', 'Delete'),
+      cancelLabel: kostaraTr('Batal', 'Cancel'),
       tone: KostaraDialogTone.destructive,
     );
 
@@ -166,9 +175,12 @@ class _MaintenancePageState
 
       ScaffoldMessenger.of(context)
           .showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            'Data maintenance berhasil dihapus.',
+            kostaraTr(
+              'Data maintenance berhasil dihapus.',
+              'Maintenance record deleted successfully.',
+            ),
           ),
         ),
       );
@@ -179,29 +191,47 @@ class _MaintenancePageState
           .showSnackBar(
         SnackBar(
           content: Text(
-            'Gagal menghapus data: $e',
+            kostaraTr(
+              'Gagal menghapus data: $e',
+              'Failed to delete data: $e',
+            ),
           ),
         ),
       );
     }
   }
 
-  String statusLabel(String status) {
+  String statusLabel(BuildContext context, String status) {
     switch (status.toLowerCase()) {
       case 'terjadwal':
-        return 'Terjadwal';
+        return context.tr('Terjadwal', 'Scheduled');
 
       case 'proses':
-        return 'Proses';
+        return context.tr('Proses', 'In Progress');
 
       case 'selesai':
-        return 'Selesai';
+        return context.tr('Selesai', 'Completed');
 
       case 'dibatalkan':
-        return 'Dibatalkan';
+        return context.tr('Dibatalkan', 'Cancelled');
 
       default:
         return status;
+    }
+  }
+
+  String _jenisPerawatanLabel(BuildContext context, String jenis) {
+    switch (jenis.toLowerCase()) {
+      case 'ac':
+        return 'AC';
+      case 'kipas angin':
+        return context.tr('Kipas Angin', 'Fan');
+      case 'listrik':
+        return context.tr('Listrik', 'Electrical');
+      case 'lainnya':
+        return context.tr('Lainnya', 'Other');
+      default:
+        return jenis;
     }
   }
 
@@ -283,11 +313,14 @@ class _MaintenancePageState
               child: Image.network(
                 url,
                 fit: BoxFit.contain,
-                errorBuilder: (_, _, _) => const Padding(
-                  padding: EdgeInsets.all(24),
+                errorBuilder: (_, _, _) => Padding(
+                  padding: const EdgeInsets.all(24),
                   child: Text(
-                    'Gagal memuat foto verifikasi.',
-                    style: TextStyle(color: Colors.white),
+                    ctx.tr(
+                      'Gagal memuat foto verifikasi.',
+                      'Failed to load verification photo.',
+                    ),
+                    style: const TextStyle(color: Colors.white),
                   ),
                 ),
               ),
@@ -343,9 +376,9 @@ class _MaintenancePageState
           foregroundColor: Colors.white,
           elevation: 3,
           icon: const Icon(Icons.add_rounded),
-          label: const Text(
-            'Tambah',
-            style: TextStyle(fontWeight: FontWeight.w700),
+          label: Text(
+            context.tr('Tambah', 'Add'),
+            style: const TextStyle(fontWeight: FontWeight.w700),
           ),
         ),
       ),
@@ -392,9 +425,9 @@ class _MaintenancePageState
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Text(
-                        'Jadwal Maintenance',
-                        style: TextStyle(
+                      Text(
+                        context.tr('Jadwal Maintenance', 'Maintenance Schedule'),
+                        style: const TextStyle(
                           color: Colors.white,
                           fontSize: 20,
                           fontWeight: FontWeight.bold,
@@ -402,7 +435,12 @@ class _MaintenancePageState
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        '${_daftarMaintenance.length} jadwal perawatan kos',
+                        context.tr(
+                          '${_daftarMaintenance.length} jadwal perawatan kos',
+                          _daftarMaintenance.length == 1
+                              ? '1 maintenance schedule'
+                              : '${_daftarMaintenance.length} maintenance schedules',
+                        ),
                         style: TextStyle(
                           color: Colors.white.withValues(alpha: 0.88),
                           fontSize: 12,
@@ -414,7 +452,7 @@ class _MaintenancePageState
                 ),
                 IconButton(
                   onPressed: _loadData,
-                  tooltip: 'Muat ulang',
+                  tooltip: context.tr('Muat ulang', 'Reload'),
                   icon: const Icon(Icons.refresh_rounded, color: Colors.white),
                 ),
               ],
@@ -433,8 +471,8 @@ class _MaintenancePageState
                           .where((m) => m.status.toLowerCase() == filter)
                           .length;
                 final label = filter == 'Semua'
-                    ? 'Semua'
-                    : statusLabel(filter);
+                    ? context.tr('Semua', 'All')
+                    : statusLabel(context, filter);
                 return Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: KostaraPressable(
@@ -541,7 +579,10 @@ class _MaintenancePageState
               ),
               const SizedBox(height: 12),
               Text(
-                _errorMessage!,
+                context.tr(
+                  'Gagal mengambil data maintenance: $_errorMessage',
+                  'Failed to load maintenance data: $_errorMessage',
+                ),
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: _primaryText),
               ),
@@ -553,7 +594,7 @@ class _MaintenancePageState
                     backgroundColor: _accentBrown,
                     foregroundColor: Colors.white,
                   ),
-                  child: const Text('Coba Lagi'),
+                  child: Text(context.tr('Coba Lagi', 'Try Again')),
                 ),
               ),
             ],
@@ -591,8 +632,14 @@ class _MaintenancePageState
             const SizedBox(height: 16),
             Text(
               _selectedFilter == 'Semua'
-                  ? 'Belum ada jadwal maintenance'
-                  : 'Belum ada maintenance berstatus ${statusLabel(_selectedFilter)}',
+                  ? context.tr(
+                      'Belum ada jadwal maintenance',
+                      'No maintenance schedules yet',
+                    )
+                  : context.tr(
+                      'Belum ada maintenance berstatus ${statusLabel(context, _selectedFilter)}',
+                      'No maintenance with ${statusLabel(context, _selectedFilter)} status',
+                    ),
               textAlign: TextAlign.center,
               style: const TextStyle(
                 color: _primaryText,
@@ -601,10 +648,13 @@ class _MaintenancePageState
               ),
             ),
             const SizedBox(height: 4),
-            const Text(
-              'Ketuk tombol Tambah untuk membuat jadwal perawatan baru.',
+            Text(
+              context.tr(
+                'Ketuk tombol Tambah untuk membuat jadwal perawatan baru.',
+                'Tap the Add button to create a new maintenance schedule.',
+              ),
               textAlign: TextAlign.center,
-              style: TextStyle(color: _mutedText, fontSize: 12.5),
+              style: const TextStyle(color: _mutedText, fontSize: 12.5),
             ),
           ],
         ),
@@ -680,7 +730,10 @@ class _MaintenancePageState
                                     ),
                                     const SizedBox(width: 5),
                                     Text(
-                                      namaKamar(item.kamarId).toUpperCase(),
+                                      namaKamar(
+                                        context,
+                                        item.kamarId,
+                                      ).toUpperCase(),
                                       style: TextStyle(
                                         fontSize: 11.5,
                                         fontWeight: FontWeight.w800,
@@ -705,7 +758,7 @@ class _MaintenancePageState
                                     ),
                                   ),
                                   child: Text(
-                                    statusLabel(item.status),
+                                    statusLabel(context, item.status),
                                     style: TextStyle(
                                       color: sColor,
                                       fontSize: 10.5,
@@ -717,7 +770,10 @@ class _MaintenancePageState
                             ),
                             const SizedBox(height: 8),
                             Text(
-                              item.jenisPerawatan,
+                              _jenisPerawatanLabel(
+                                context,
+                                item.jenisPerawatan,
+                              ),
                               style: const TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w800,
@@ -729,7 +785,7 @@ class _MaintenancePageState
                             const SizedBox(height: 8),
                             _buildInfoLine(
                               icon: Icons.calendar_today_rounded,
-                              label: 'Tanggal',
+                              label: context.tr('Tanggal', 'Date'),
                               value: formatTanggal(item.tanggalPerawatan),
                             ),
                             if (item.teknisi != null &&
@@ -737,7 +793,7 @@ class _MaintenancePageState
                               const SizedBox(height: 5),
                               _buildInfoLine(
                                 icon: Icons.engineering_rounded,
-                                label: 'Teknisi',
+                                label: context.tr('Teknisi', 'Technician'),
                                 value: item.teknisi!.trim(),
                               ),
                             ],
@@ -746,7 +802,7 @@ class _MaintenancePageState
                               const SizedBox(height: 5),
                               _buildInfoLine(
                                 icon: Icons.notes_rounded,
-                                label: 'Catatan',
+                                label: context.tr('Catatan', 'Notes'),
                                 value: item.catatan!.trim(),
                               ),
                             ],
@@ -785,7 +841,10 @@ class _MaintenancePageState
                       child: GestureDetector(
                         onTap: () => _lihatFotoVerifikasi(
                           item.fotoUrl!,
-                          'Bukti Selesai • ${namaKamar(item.kamarId)}',
+                          context.tr(
+                            'Bukti Selesai • ${namaKamar(context, item.kamarId)}',
+                            'Completion Proof • ${namaKamar(context, item.kamarId)}',
+                          ),
                         ),
                         child: Container(
                           decoration: BoxDecoration(
@@ -808,9 +867,12 @@ class _MaintenancePageState
                                     height: 80,
                                     color: const Color(0xFFF3E7CF),
                                     alignment: Alignment.center,
-                                    child: const Text(
-                                      'Foto verifikasi tidak dapat dimuat',
-                                      style: TextStyle(
+                                    child: Text(
+                                      context.tr(
+                                        'Foto verifikasi tidak dapat dimuat',
+                                        'Unable to load verification photo',
+                                      ),
+                                      style: const TextStyle(
                                         fontSize: 12,
                                         color: _mutedText,
                                       ),
@@ -830,18 +892,21 @@ class _MaintenancePageState
                                     color: const Color(0xFF1F7A45),
                                     borderRadius: BorderRadius.circular(10),
                                   ),
-                                  child: const Row(
+                                  child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      Icon(
+                                      const Icon(
                                         Icons.verified_rounded,
                                         color: Colors.white,
                                         size: 14,
                                       ),
-                                      SizedBox(width: 4),
+                                      const SizedBox(width: 4),
                                       Text(
-                                        'Foto Verifikasi',
-                                        style: TextStyle(
+                                        context.tr(
+                                          'Foto Verifikasi',
+                                          'Verification Photo',
+                                        ),
+                                        style: const TextStyle(
                                           color: Colors.white,
                                           fontSize: 11,
                                           fontWeight: FontWeight.bold,
@@ -892,16 +957,16 @@ class _MaintenancePageState
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
-                                children: const [
-                                  Icon(
+                                children: [
+                                  const Icon(
                                     Icons.edit_rounded,
                                     size: 15,
                                     color: _accentBrown,
                                   ),
-                                  SizedBox(width: 5),
+                                  const SizedBox(width: 5),
                                   Text(
-                                    'Edit',
-                                    style: TextStyle(
+                                    context.tr('Edit', 'Edit'),
+                                    style: const TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w700,
                                       color: _accentBrown,
@@ -922,23 +987,23 @@ class _MaintenancePageState
                           clipBehavior: Clip.antiAlias,
                           child: InkWell(
                             onTap: () => _hapusMaintenance(item.id),
-                            child: const Padding(
-                              padding: EdgeInsets.symmetric(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
                                 horizontal: 12,
                                 vertical: 7,
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(
+                                  const Icon(
                                     Icons.delete_outline_rounded,
                                     size: 15,
                                     color: Color(0xFFB42318),
                                   ),
-                                  SizedBox(width: 5),
+                                  const SizedBox(width: 5),
                                   Text(
-                                    'Hapus',
-                                    style: TextStyle(
+                                    context.tr('Hapus', 'Delete'),
+                                    style: const TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w700,
                                       color: Color(0xFFB42318),

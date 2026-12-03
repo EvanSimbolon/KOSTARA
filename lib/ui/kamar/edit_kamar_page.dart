@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:kostara/config/app_locale.dart';
 import 'package:kostara/data/services/fasilitas_kamar_service.dart';
 import 'package:kostara/data/services/kamar_service.dart';
 import 'package:kostara/domain/models/jenis_fasilitas_model.dart';
@@ -118,7 +119,7 @@ class _EditKamarPageState extends State<EditKamarPage> {
       if (!mounted) return;
       setState(() {
         _isLoadingFasilitas = false;
-        _fasilitasError = 'Gagal memuat fasilitas kamar: $e';
+        _fasilitasError = e.toString();
       });
     }
   }
@@ -162,7 +163,10 @@ class _EditKamarPageState extends State<EditKamarPage> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          'Fasilitas "${hasil.namaFasilitas}" berhasil ditambahkan.',
+          kostaraTr(
+            'Fasilitas "${hasil.namaFasilitas}" berhasil ditambahkan.',
+            'Facility "${hasil.namaFasilitas}" was added successfully.',
+          ),
         ),
       ),
     );
@@ -172,7 +176,7 @@ class _EditKamarPageState extends State<EditKamarPage> {
     for (final jenis in _daftarJenisFasilitas) {
       if (jenis.id == id) return jenis.namaFasilitas;
     }
-    return 'Fasilitas #$id';
+    return kostaraTr('Fasilitas #$id', 'Facility #$id');
   }
 
   String _formatErrorMessage(Object error) {
@@ -182,7 +186,7 @@ class _EditKamarPageState extends State<EditKamarPage> {
         parts.add(error.details.toString().trim());
       }
       if (error.code != null && error.code!.trim().isNotEmpty) {
-        parts.add('kode: ${error.code}');
+        parts.add('${kostaraTr('kode', 'code')}: ${error.code}');
       }
       return parts.join(' — ');
     }
@@ -217,7 +221,12 @@ class _EditKamarPageState extends State<EditKamarPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Gagal memilih foto: ${_formatErrorMessage(e)}'),
+          content: Text(
+            kostaraTr(
+              'Gagal memilih foto: ${_formatErrorMessage(e)}',
+              'Failed to select photo: ${_formatErrorMessage(e)}',
+            ),
+          ),
         ),
       );
     }
@@ -232,7 +241,8 @@ class _EditKamarPageState extends State<EditKamarPage> {
       isSaving = true;
     });
 
-    var tahap = 'memvalidasi data kamar';
+    var tahapId = 'memvalidasi data kamar';
+    var tahapEn = 'validating room data';
     try {
       final harga = double.tryParse(
         hargaController.text
@@ -243,12 +253,15 @@ class _EditKamarPageState extends State<EditKamarPage> {
       );
 
       if (harga == null || !harga.isFinite || harga < 0) {
-        throw Exception('Harga sewa tidak valid.');
+        throw Exception(
+          kostaraTr('Harga sewa tidak valid.', 'Invalid rental price.'),
+        );
       }
 
       String? fotoUrl = widget.kamar.fotoUrl;
       if (_fotoBaruBytes != null) {
-        tahap = 'mengunggah foto kamar';
+        tahapId = 'mengunggah foto kamar';
+        tahapEn = 'uploading room photo';
         fotoUrl = await _service.uploadFotoKamarBytes(
           bytes: _fotoBaruBytes!,
           kosId: widget.kamar.kosId,
@@ -270,11 +283,13 @@ class _EditKamarPageState extends State<EditKamarPage> {
         diperbaruiPada: widget.kamar.diperbaruiPada,
       );
 
-      tahap = 'menyimpan perubahan data kamar';
+      tahapId = 'menyimpan perubahan data kamar';
+      tahapEn = 'saving room changes';
       await _service.ubahKamar(kamarBaru);
 
       if (_fasilitasLoaded) {
-        tahap = 'menyimpan fasilitas kamar';
+        tahapId = 'menyimpan fasilitas kamar';
+        tahapEn = 'saving room facilities';
         await _fasilitasService.simpanFasilitasUntukKamar(
           kamarId: widget.kamar.id,
           jenisFasilitasIds: List<int>.from(_selectedJenisIds),
@@ -284,8 +299,13 @@ class _EditKamarPageState extends State<EditKamarPage> {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Data kamar berhasil diperbarui.'),
+        SnackBar(
+          content: Text(
+            kostaraTr(
+              'Data kamar berhasil diperbarui.',
+              'Room data updated successfully.',
+            ),
+          ),
         ),
       );
 
@@ -298,7 +318,10 @@ class _EditKamarPageState extends State<EditKamarPage> {
           backgroundColor: KostaraFormColors.danger,
           duration: const Duration(seconds: 6),
           content: Text(
-            'Gagal $tahap: ${_formatErrorMessage(e)}',
+            kostaraTr(
+              'Gagal $tahapId: ${_formatErrorMessage(e)}',
+              'Failed while $tahapEn: ${_formatErrorMessage(e)}',
+            ),
           ),
         ),
       );
@@ -346,18 +369,21 @@ class _EditKamarPageState extends State<EditKamarPage> {
           ),
         ),
         const SizedBox(height: 10),
-        const Text(
-          'Tambah Foto Kamar',
-          style: TextStyle(
+        Text(
+          context.tr('Tambah Foto Kamar', 'Add Room Photo'),
+          style: const TextStyle(
             color: KostaraFormColors.primaryText,
             fontSize: 13.5,
             fontWeight: FontWeight.w700,
           ),
         ),
         const SizedBox(height: 2),
-        const Text(
-          'Ketuk untuk memilih dari galeri',
-          style: TextStyle(
+        Text(
+          context.tr(
+            'Ketuk untuk memilih dari galeri',
+            'Tap to choose from gallery',
+          ),
+          style: const TextStyle(
             color: KostaraFormColors.mutedText,
             fontSize: 12,
           ),
@@ -371,15 +397,18 @@ class _EditKamarPageState extends State<EditKamarPage> {
     return Scaffold(
       backgroundColor: KostaraFormColors.background,
       bottomNavigationBar: KostaraFormBottomBar(
-        primaryLabel: 'Simpan Perubahan',
+        primaryLabel: context.tr('Simpan Perubahan', 'Save Changes'),
         isLoading: isSaving,
         onPrimaryPressed: simpanPerubahan,
       ),
       body: Column(
         children: [
-          const KostaraFormHeader(
-            title: 'Edit Kamar',
-            subtitle: 'Perbarui detail, foto, dan fasilitas kamar',
+          KostaraFormHeader(
+            title: context.tr('Edit Kamar', 'Edit Room'),
+            subtitle: context.tr(
+              'Perbarui detail, foto, dan fasilitas kamar',
+              'Update room details, photo, and facilities',
+            ),
           ),
           Expanded(
             child: Form(
@@ -406,19 +435,19 @@ class _EditKamarPageState extends State<EditKamarPage> {
 
   Widget _buildFotoCard() {
     return KostaraFormSectionCard(
-      title: 'Foto Kamar',
+      title: context.tr('Foto Kamar', 'Room Photo'),
       trailing: _fotoBaruBytes != null
-          ? const Text(
-              'Foto Baru',
-              style: TextStyle(
+          ? Text(
+              context.tr('Foto Baru', 'New Photo'),
+              style: const TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w700,
                 color: KostaraFormColors.brandAmber,
               ),
             )
-          : const Text(
-              'Opsional',
-              style: TextStyle(
+          : Text(
+              context.tr('Opsional', 'Optional'),
+              style: const TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w500,
                 color: KostaraFormColors.mutedText,
@@ -458,18 +487,18 @@ class _EditKamarPageState extends State<EditKamarPage> {
                         color: Colors.black.withValues(alpha: 0.56),
                         borderRadius: BorderRadius.circular(999),
                       ),
-                      child: const Row(
+                      child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(
+                          const Icon(
                             Icons.photo_camera_outlined,
                             size: 14,
                             color: Colors.white,
                           ),
-                          SizedBox(width: 5),
+                          const SizedBox(width: 5),
                           Text(
-                            'Ganti Foto',
-                            style: TextStyle(
+                            context.tr('Ganti Foto', 'Change Photo'),
+                            style: const TextStyle(
                               color: Colors.white,
                               fontSize: 11.5,
                               fontWeight: FontWeight.w600,
@@ -524,11 +553,11 @@ class _EditKamarPageState extends State<EditKamarPage> {
 
   Widget _buildInformasiCard() {
     return KostaraFormSectionCard(
-      title: 'Informasi Kamar',
+      title: context.tr('Informasi Kamar', 'Room Information'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const KostaraFieldLabel('Nomor Kamar'),
+          KostaraFieldLabel(context.tr('Nomor Kamar', 'Room Number')),
           const SizedBox(height: 8),
           TextFormField(
             controller: nomorController,
@@ -540,30 +569,35 @@ class _EditKamarPageState extends State<EditKamarPage> {
               color: KostaraFormColors.primaryText,
             ),
             decoration: kostaraInputDecoration(
-              hintText: 'Contoh: A05',
+              hintText: context.tr('Contoh: A05', 'Example: A05'),
               prefixIcon: Icons.meeting_room_outlined,
             ),
             validator: (value) {
               if (value == null || value.trim().isEmpty) {
-                return 'Nomor kamar wajib diisi.';
+                return kostaraTr(
+                  'Nomor kamar wajib diisi.',
+                  'Room number is required.',
+                );
               }
               return null;
             },
           ),
           const SizedBox(height: 16),
-          const KostaraFieldLabel('Tipe Kamar'),
+          KostaraFieldLabel(context.tr('Tipe Kamar', 'Room Type')),
           const SizedBox(height: 8),
           KostaraPillSelector<String>(
             options: _tipeOptions,
             selected: tipeKamar,
             enabled: !isSaving,
-            labelBuilder: (value) => value,
+            labelBuilder: (value) => value.toLowerCase() == 'standar'
+                ? context.tr('Standar', 'Standard')
+                : value,
             onSelected: (value) {
               setState(() => tipeKamar = value);
             },
           ),
           const SizedBox(height: 16),
-          const KostaraFieldLabel('Harga Sewa Bulanan'),
+          KostaraFieldLabel(context.tr('Harga Sewa Bulanan', 'Monthly Rent')),
           const SizedBox(height: 8),
           TextFormField(
             controller: hargaController,
@@ -576,12 +610,15 @@ class _EditKamarPageState extends State<EditKamarPage> {
               fontFeatures: [FontFeature.tabularFigures()],
             ),
             decoration: kostaraInputDecoration(
-              hintText: 'Contoh: 1000000',
+              hintText: context.tr('Contoh: 1000000', 'Example: 1000000'),
               prefixText: 'Rp ',
             ),
             validator: (value) {
               if (value == null || value.trim().isEmpty) {
-                return 'Harga sewa wajib diisi.';
+                return kostaraTr(
+                  'Harga sewa wajib diisi.',
+                  'Rental price is required.',
+                );
               }
               final harga = double.tryParse(
                 value
@@ -591,13 +628,19 @@ class _EditKamarPageState extends State<EditKamarPage> {
                     .replaceAll(' ', ''),
               );
               if (harga == null || harga < 0) {
-                return 'Masukkan harga yang valid.';
+                return kostaraTr(
+                  'Masukkan harga yang valid.',
+                  'Enter a valid price.',
+                );
               }
               return null;
             },
           ),
           const SizedBox(height: 16),
-          const KostaraFieldLabel('Deskripsi', optional: true),
+          KostaraFieldLabel(
+            context.tr('Deskripsi', 'Description'),
+            optional: true,
+          ),
           const SizedBox(height: 8),
           TextFormField(
             controller: deskripsiController,
@@ -610,7 +653,10 @@ class _EditKamarPageState extends State<EditKamarPage> {
               color: KostaraFormColors.primaryText,
             ),
             decoration: kostaraInputDecoration(
-              hintText: 'Contoh: Kamar standar dengan fasilitas dasar',
+              hintText: context.tr(
+                'Contoh: Kamar standar dengan fasilitas dasar',
+                'Example: Standard room with basic facilities',
+              ),
               prefixIcon: Icons.notes_rounded,
             ),
           ),
@@ -632,7 +678,7 @@ class _EditKamarPageState extends State<EditKamarPage> {
     final canAddNew = !isSaving && !_isLoadingFasilitas && _fasilitasLoaded;
 
     return KostaraFormSectionCard(
-      title: 'Fasilitas Kamar',
+      title: context.tr('Fasilitas Kamar', 'Room Facilities'),
       trailing: Opacity(
         opacity: canAddNew ? 1.0 : 0.45,
         child: KostaraPressable(
@@ -646,18 +692,18 @@ class _EditKamarPageState extends State<EditKamarPage> {
                 color: KostaraFormColors.pillUnselected,
                 borderRadius: BorderRadius.circular(999),
               ),
-              child: const Row(
+              child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
+                  const Icon(
                     Icons.add_rounded,
                     size: 15,
                     color: KostaraFormColors.brandBrown,
                   ),
-                  SizedBox(width: 4),
+                  const SizedBox(width: 4),
                   Text(
-                    'Tambah Baru',
-                    style: TextStyle(
+                    context.tr('Tambah Baru', 'Add New'),
+                    style: const TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
                       color: KostaraFormColors.brandBrown,
@@ -696,7 +742,10 @@ class _EditKamarPageState extends State<EditKamarPage> {
                 children: [
                   Expanded(
                     child: Text(
-                      _fasilitasError!,
+                      context.tr(
+                        'Gagal memuat fasilitas kamar: $_fasilitasError',
+                        'Failed to load room facilities: $_fasilitasError',
+                      ),
                       style: const TextStyle(
                         fontSize: 12,
                         color: KostaraFormColors.danger,
@@ -708,9 +757,9 @@ class _EditKamarPageState extends State<EditKamarPage> {
                     style: TextButton.styleFrom(
                       foregroundColor: KostaraFormColors.brandBrown,
                     ),
-                    child: const Text(
-                      'Coba Lagi',
-                      style: TextStyle(fontWeight: FontWeight.w700),
+                    child: Text(
+                      context.tr('Coba Lagi', 'Try Again'),
+                      style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ),
                 ],
@@ -742,9 +791,18 @@ class _EditKamarPageState extends State<EditKamarPage> {
                   hint: Text(
                     availableJenis.isEmpty
                         ? (_daftarJenisFasilitas.isEmpty
-                            ? 'Belum ada fasilitas terdaftar'
-                            : 'Semua fasilitas sudah dipilih')
-                        : 'Pilih fasilitas dari daftar',
+                            ? context.tr(
+                                'Belum ada fasilitas terdaftar',
+                                'No facilities registered yet',
+                              )
+                            : context.tr(
+                                'Semua fasilitas sudah dipilih',
+                                'All facilities selected',
+                              ))
+                        : context.tr(
+                            'Pilih fasilitas dari daftar',
+                            'Select facility from list',
+                          ),
                     style: const TextStyle(
                       fontSize: 13.5,
                       color: Color(0xFF9C8D7C),
@@ -777,9 +835,12 @@ class _EditKamarPageState extends State<EditKamarPage> {
             ),
             const SizedBox(height: 12),
             if (_selectedJenisIds.isEmpty)
-              const Text(
-                'Belum ada fasilitas dipilih (opsional).',
-                style: TextStyle(
+              Text(
+                context.tr(
+                  'Belum ada fasilitas dipilih (opsional).',
+                  'No facilities selected yet (optional).',
+                ),
+                style: const TextStyle(
                   fontSize: 12,
                   color: KostaraFormColors.mutedText,
                 ),

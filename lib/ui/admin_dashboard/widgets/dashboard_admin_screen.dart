@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:kostara/config/app_locale.dart';
 import 'package:kostara/data/services/notification_service.dart';
 import 'package:kostara/routing/app_routes.dart';
 import 'package:kostara/ui/core/motion/kostara_motion.dart';
@@ -20,7 +21,7 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
 
   final supabase = Supabase.instance.client;
 
-  static const List<String> _namaBulanSingkat = [
+  static const List<String> _namaBulanSingkatId = [
     'Jan',
     'Feb',
     'Mar',
@@ -35,7 +36,22 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
     'Des',
   ];
 
-  static const List<String> _namaHariSingkat = [
+  static const List<String> _namaBulanSingkatEn = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+
+  static const List<String> _namaHariSingkatId = [
     'Sen',
     'Sel',
     'Rab',
@@ -43,6 +59,16 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
     'Jum',
     'Sab',
     'Min',
+  ];
+
+  static const List<String> _namaHariSingkatEn = [
+    'Mon',
+    'Tue',
+    'Wed',
+    'Thu',
+    'Fri',
+    'Sat',
+    'Sun',
   ];
 
   int totalPenghuni = 0;
@@ -53,14 +79,15 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
   double totalMingguLalu = 0; // pembayaran terverifikasi minggu lalu
   int jumlahMenunggu = 0; // jumlah request pembayaran menunggu verifikasi
   List<Map<String, dynamic>> daftarMenunggu = [];
-  List<String> _labelBulanan = const ['Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  List<int> _bulanSlotMonths = const [7, 8, 9, 10, 11, 12];
   List<double> _nilaiBulanan = const [0, 0, 0, 0, 0, 0];
   List<double> _nilaiMingguan = const [0, 0, 0, 0, 0, 0, 0];
   bool _modeMingguan = false;
   int? _selectedBarIndex;
   bool loadingPenghuni = true;
   bool loadingPembayaran = true;
-  String? pesanError;
+  String? _errorSource;
+  String? _errorDetail;
 
   StreamSubscription<List<Map<String, dynamic>>>? _penghuniSub;
   StreamSubscription<List<Map<String, dynamic>>>? _pembayaranSub;
@@ -125,9 +152,7 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
       6,
       (i) => DateTime(now.year, now.month - (5 - i), 1),
     );
-    final labelBulan = bulanSlots
-        .map((d) => _namaBulanSingkat[d.month - 1])
-        .toList();
+    final bulanSlotMonths = bulanSlots.map((d) => d.month).toList();
     final nilaiBulan = List<double>.filled(6, 0);
     final nilaiMinggu = List<double>.filled(7, 0);
 
@@ -197,7 +222,7 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
       totalMingguLalu = mingguLalu;
       jumlahMenunggu = pendingList.length;
       daftarMenunggu = pendingList;
-      _labelBulanan = labelBulan;
+      _bulanSlotMonths = bulanSlotMonths;
       _nilaiBulanan = nilaiBulan;
       _nilaiMingguan = nilaiMinggu;
       loadingPembayaran = false;
@@ -263,7 +288,8 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
       if (!mounted) return;
       setState(() {
         loadingPenghuni = false;
-        pesanError = 'penyewaan: $e';
+        _errorSource = 'penyewaan';
+        _errorDetail = '$e';
       });
     }
 
@@ -293,7 +319,8 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
       if (!mounted) return;
       setState(() {
         loadingPembayaran = false;
-        pesanError = 'pembayaran: $e';
+        _errorSource = 'pembayaran';
+        _errorDetail = '$e';
       });
     }
   }
@@ -357,9 +384,9 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
                     color: Color(0xFF854836),
                   ),
                   const SizedBox(width: 8),
-                  const Text(
-                    'Notifikasi Pembayaran',
-                    style: TextStyle(
+                  Text(
+                    ctx.tr('Notifikasi Pembayaran', 'Payment Notifications'),
+                    style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
                       color: Color(0xFF4A3427),
@@ -377,7 +404,10 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(
-                        '$jumlahMenunggu Menunggu',
+                        ctx.tr(
+                          '$jumlahMenunggu Menunggu',
+                          '$jumlahMenunggu Pending',
+                        ),
                         style: const TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
@@ -389,12 +419,18 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
               ),
               const SizedBox(height: 12),
               if (daftarMenunggu.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 16),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
                   child: Center(
                     child: Text(
-                      'Semua pembayaran sudah diverifikasi.',
-                      style: TextStyle(color: Colors.black54, fontSize: 13),
+                      ctx.tr(
+                        'Semua pembayaran sudah diverifikasi.',
+                        'All payments have been verified.',
+                      ),
+                      style: const TextStyle(
+                        color: Colors.black54,
+                        fontSize: 13,
+                      ),
                     ),
                   ),
                 )
@@ -411,7 +447,7 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
                       final nama =
                           (row['pengguna'] as Map?)?['nama_lengkap']
                               ?.toString() ??
-                          'Penghuni';
+                          ctx.tr('Penghuni', 'Tenant');
                       final kamar =
                           ((row['tagihan'] as Map?)?['penyewaan']
                                   as Map?)?['kamar']?['nomor_kamar']
@@ -433,14 +469,20 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
                           ),
                         ),
                         title: Text(
-                          '$nama (Kamar $kamar)',
+                          ctx.tr(
+                            '$nama (Kamar $kamar)',
+                            '$nama (Room $kamar)',
+                          ),
                           style: const TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
                         subtitle: Text(
-                          'Sudah bayar ${_formatRupiah(nominal)} • Menunggu verifikasi',
+                          ctx.tr(
+                            'Sudah bayar ${_formatRupiah(nominal)} • Menunggu verifikasi',
+                            'Paid ${_formatRupiah(nominal)} • Pending verification',
+                          ),
                           style: const TextStyle(fontSize: 11),
                         ),
                         trailing: const Icon(Icons.chevron_right),
@@ -462,23 +504,35 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
     );
   }
 
-  String _formatPerbandingan({
+  String _formatPerbandingan(
+    BuildContext context, {
     required double sekarang,
     required double sebelumnya,
     required String labelLalu,
   }) {
     if (sebelumnya <= 0) {
-      return sekarang > 0 ? 'Aktif $labelLalu' : 'Belum ada transaksi';
+      return sekarang > 0
+          ? context.tr('Aktif $labelLalu', 'Active vs $labelLalu')
+          : context.tr('Belum ada transaksi', 'No transactions yet');
     }
     final selisihPersen = (((sekarang - sebelumnya) / sebelumnya) * 100)
         .round();
-    if (selisihPersen == 0) return 'Stabil vs $labelLalu';
+    if (selisihPersen == 0) {
+      return context.tr('Stabil vs $labelLalu', 'Steady vs $labelLalu');
+    }
     final tanda = selisihPersen > 0 ? '+' : '';
     return '$tanda$selisihPersen% vs $labelLalu';
   }
 
-  Widget _buildAnalitikCard() {
-    final labels = _modeMingguan ? _namaHariSingkat : _labelBulanan;
+  Widget _buildAnalitikCard(BuildContext context) {
+    final isEn = context.isEnglish;
+    final namaBulan = isEn ? _namaBulanSingkatEn : _namaBulanSingkatId;
+    final namaHari = isEn ? _namaHariSingkatEn : _namaHariSingkatId;
+    final labels = _modeMingguan
+        ? namaHari
+        : _bulanSlotMonths
+            .map((m) => namaBulan[(m - 1).clamp(0, 11)])
+            .toList();
     final values = _modeMingguan ? _nilaiMingguan : _nilaiBulanan;
     final defaultActiveIndex = _modeMingguan
         ? (DateTime.now().weekday - 1).clamp(0, 6)
@@ -494,11 +548,17 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
         : (_modeMingguan ? totalMingguIni : totalPembayaran);
 
     final String deltaText = selectedIdx != null
-        ? '${labels[selectedIdx]} · terverifikasi'
+        ? context.tr(
+            '${labels[selectedIdx]} · terverifikasi',
+            '${labels[selectedIdx]} · verified',
+          )
         : _formatPerbandingan(
+            context,
             sekarang: _modeMingguan ? totalMingguIni : totalPembayaran,
             sebelumnya: _modeMingguan ? totalMingguLalu : totalBulanLalu,
-            labelLalu: _modeMingguan ? 'minggu lalu' : 'bulan lalu',
+            labelLalu: _modeMingguan
+                ? context.tr('minggu lalu', 'last week')
+                : context.tr('bulan lalu', 'last month'),
           );
 
     double maxVal = 0;
@@ -544,10 +604,10 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
           // Header: Judul + Tombol Switch Periode (6 Bulan / Minggu ini)
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Ringkasan Pembayaran',
-                  style: TextStyle(
+                  context.tr('Ringkasan Pembayaran', 'Payment Summary'),
+                  style: const TextStyle(
                     fontWeight: FontWeight.w700,
                     fontSize: 15.5,
                     color: Color(0xFF2B1B12),
@@ -577,7 +637,9 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            _modeMingguan ? 'Minggu ini' : '6 Bulan',
+                            _modeMingguan
+                                ? context.tr('Minggu ini', 'This week')
+                                : context.tr('6 Bulan', '6 Months'),
                             style: const TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
@@ -607,7 +669,7 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
             children: [
               Text(
                 loadingPembayaran
-                    ? 'Memuat...'
+                    ? context.tr('Memuat...', 'Loading...')
                     : _formatRupiah(displayAmount),
                 style: const TextStyle(
                   fontSize: 28,
@@ -711,8 +773,14 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
               Expanded(
                 child: Text(
                   !loadingPembayaran && totalMenunggu > 0
-                      ? 'Menunggu verifikasi: ${_formatRupiah(totalMenunggu)}'
-                      : 'Ketuk batang untuk cek nominal',
+                      ? context.tr(
+                          'Menunggu verifikasi: ${_formatRupiah(totalMenunggu)}',
+                          'Pending verification: ${_formatRupiah(totalMenunggu)}',
+                        )
+                      : context.tr(
+                          'Ketuk batang untuk cek nominal',
+                          'Tap a bar to view amount',
+                        ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -735,8 +803,8 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
                       context,
                       AppRoutes.dataPembayaran,
                     ).then((_) => _muatAwal()),
-                    child: const Padding(
-                      padding: EdgeInsets.symmetric(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
                         horizontal: 10,
                         vertical: 5,
                       ),
@@ -744,15 +812,15 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            'Detail',
-                            style: TextStyle(
+                            context.tr('Detail', 'Details'),
+                            style: const TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w700,
                               color: Color(0xFF2B1810),
                             ),
                           ),
-                          SizedBox(width: 2),
-                          Icon(
+                          const SizedBox(width: 2),
+                          const Icon(
                             Icons.chevron_right_rounded,
                             size: 15,
                             color: Color(0xFF2B1810),
@@ -787,23 +855,26 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
                 // Header Admin + Lonceng Notifikasi
                 Row(
                   children: [
-                    const Expanded(
+                    Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'HALO ADMIN',
-                            style: TextStyle(
+                            context.tr('HALO ADMIN', 'HELLO ADMIN'),
+                            style: const TextStyle(
                               fontSize: 26,
                               fontWeight: FontWeight.w900,
                               color: Color(0xFF4C3D3D),
                               letterSpacing: 0.3,
                             ),
                           ),
-                          SizedBox(height: 2),
+                          const SizedBox(height: 2),
                           Text(
-                            'Selamat datang kembali di KOSTARA',
-                            style: TextStyle(
+                            context.tr(
+                              'Selamat datang kembali di KOSTARA',
+                              'Welcome back to KOSTARA',
+                            ),
+                            style: const TextStyle(
                               color: Color(0xFF8A7C6B),
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
@@ -855,7 +926,12 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
                             const SizedBox(width: 10),
                             Expanded(
                               child: Text(
-                                '$jumlahMenunggu penghuni sudah bayar dan menunggu verifikasi Anda',
+                                context.tr(
+                                  '$jumlahMenunggu penghuni sudah bayar dan menunggu verifikasi Anda',
+                                  jumlahMenunggu == 1
+                                      ? '1 tenant has paid and is awaiting your verification'
+                                      : '$jumlahMenunggu tenants have paid and are awaiting your verification',
+                                ),
                                 style: const TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
@@ -873,10 +949,13 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
                     ),
                   ),
                 ],
-                if (pesanError != null) ...[
+                if (_errorSource != null && _errorDetail != null) ...[
                   const SizedBox(height: 8),
                   Text(
-                    'Gagal memuat data -> $pesanError',
+                    context.tr(
+                      'Gagal memuat data -> ${_errorSource == 'penyewaan' ? 'penyewaan' : 'pembayaran'}: $_errorDetail',
+                      'Failed to load data -> ${_errorSource == 'penyewaan' ? 'leases' : 'payments'}: $_errorDetail',
+                    ),
                     style: const TextStyle(color: Colors.red, fontSize: 11),
                   ),
                 ],
@@ -906,9 +985,12 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
-                              'Total Penghuni Aktif',
-                              style: TextStyle(
+                            Text(
+                              context.tr(
+                                'Total Penghuni Aktif',
+                                'Total Active Tenants',
+                              ),
+                              style: const TextStyle(
                                 color: Colors.white70,
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
@@ -929,9 +1011,12 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
                                     fontFeatures: [FontFeature.tabularFigures()],
                                   ),
                                 ),
-                                const Text(
-                                  'Orang',
-                                  style: TextStyle(
+                                Text(
+                                  context.tr(
+                                    'Orang',
+                                    totalPenghuni == 1 ? 'Person' : 'People',
+                                  ),
+                                  style: const TextStyle(
                                     color: Colors.white,
                                     fontSize: 15,
                                     fontWeight: FontWeight.w700,
@@ -962,9 +1047,9 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
                                   context,
                                   AppRoutes.dataPenghuni,
                                 ).then((_) => _muatAwal()),
-                                child: const Text(
-                                  'Cek Sekarang',
-                                  style: TextStyle(
+                                child: Text(
+                                  context.tr('Cek Sekarang', 'Check Now'),
+                                  style: const TextStyle(
                                     fontSize: 12,
                                     color: Colors.white,
                                     fontWeight: FontWeight.bold,
@@ -1018,13 +1103,13 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
                 const SizedBox(height: 18),
 
                 // Card Analitik Pembayaran (grafik batang kapsul bergaya referensi)
-                _buildAnalitikCard(),
+                _buildAnalitikCard(context),
                 const SizedBox(height: 22),
 
                 // Judul Menu Cepat
-                const Text(
-                  'Menu Cepat',
-                  style: TextStyle(
+                Text(
+                  context.tr('Menu Cepat', 'Quick Menu'),
+                  style: const TextStyle(
                     fontSize: 19,
                     fontWeight: FontWeight.w800,
                     color: Color(0xFF4C3D3D),
@@ -1043,7 +1128,7 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
                   children: [
                     _buildMenuItem(
                       icon: Icons.bed_rounded,
-                      title: 'Kelola Kamar',
+                      title: context.tr('Kelola Kamar', 'Manage Rooms'),
                       gradientColors: const [
                         Color(0xFFFFC145),
                         Color(0xFFD97706),
@@ -1056,7 +1141,7 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
                     ),
                     _buildMenuItem(
                       icon: Icons.groups_rounded,
-                      title: 'Penghuni',
+                      title: context.tr('Penghuni', 'Tenants'),
                       gradientColors: const [
                         Color(0xFFFF9B54),
                         Color(0xFFC85A17),
@@ -1069,7 +1154,7 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
                     ),
                     _buildMenuItem(
                       icon: Icons.account_balance_wallet_rounded,
-                      title: 'Pembayaran',
+                      title: context.tr('Pembayaran', 'Payments'),
                       gradientColors: const [
                         Color(0xFF52B788),
                         Color(0xFF2D6A4F),
@@ -1083,7 +1168,7 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
                     ),
                     _buildMenuItem(
                       icon: Icons.handyman_rounded,
-                      title: 'Maintenance',
+                      title: context.tr('Maintenance', 'Maintenance'),
                       gradientColors: const [
                         Color(0xFFF4A261),
                         Color(0xFFB55D1C),
@@ -1096,7 +1181,7 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
                     ),
                     _buildMenuItem(
                       icon: Icons.calendar_month_rounded,
-                      title: 'Kalender',
+                      title: context.tr('Kalender', 'Calendar'),
                       gradientColors: const [
                         Color(0xFFFFAE42),
                         Color(0xFFC95B1A),
@@ -1109,7 +1194,7 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
                     ),
                     _buildMenuItem(
                       icon: Icons.assignment_late_rounded,
-                      title: 'Daftar Keluhan',
+                      title: context.tr('Daftar Keluhan', 'Complaints'),
                       gradientColors: const [
                         Color(0xFFF07167),
                         Color(0xFFB83B2A),
@@ -1131,12 +1216,27 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
       // Floating Bottom Navigation Bar seragam
       bottomNavigationBar: FloatingBottomNav(
         selectedIndex: _selectedIndex,
-        items: const [
-          FloatingNavItem(icon: Icons.home_rounded, label: 'Beranda'),
-          FloatingNavItem(icon: Icons.bed_rounded, label: 'Kamar'),
-          FloatingNavItem(icon: Icons.credit_card_rounded, label: 'Pembayaran'),
-          FloatingNavItem(icon: Icons.handyman_rounded, label: 'Maintenance'),
-          FloatingNavItem(icon: Icons.person_rounded, label: 'Profil'),
+        items: [
+          FloatingNavItem(
+            icon: Icons.home_rounded,
+            label: context.tr('Beranda', 'Home'),
+          ),
+          FloatingNavItem(
+            icon: Icons.bed_rounded,
+            label: context.tr('Kamar', 'Rooms'),
+          ),
+          FloatingNavItem(
+            icon: Icons.credit_card_rounded,
+            label: context.tr('Pembayaran', 'Payments'),
+          ),
+          FloatingNavItem(
+            icon: Icons.handyman_rounded,
+            label: context.tr('Maintenance', 'Maintenance'),
+          ),
+          FloatingNavItem(
+            icon: Icons.person_rounded,
+            label: context.tr('Profil', 'Profile'),
+          ),
         ],
         onTap: (index) async {
           setState(() => _selectedIndex = index);

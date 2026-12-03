@@ -17,11 +17,11 @@ class PengaturanPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final locale = KostaraLocaleScope.of(context);
     return AnimatedBuilder(
-      animation: KostaraLocaleService.instance,
+      animation: locale,
       builder: (context, _) {
-        final locale = KostaraLocaleService.instance;
-        final tr = locale.tr;
+        final tr = context.tr;
 
         return Scaffold(
           backgroundColor: _background,
@@ -192,7 +192,10 @@ Future<void> showAdminUbahSandiDialog(BuildContext context) async {
     builder: (_) => const _DialogUbahSandi(),
   );
   if (hasil == true && context.mounted) {
-    showSnack(context, 'Kata sandi berhasil diubah');
+    showSnack(
+      context,
+      kostaraTr('Kata sandi berhasil diubah', 'Password changed successfully'),
+    );
   }
 }
 
@@ -204,7 +207,10 @@ Future<void> showAdminLupaSandiDialog(BuildContext context) async {
   if (hasil == true && context.mounted) {
     showSnack(
       context,
-      'Tautan reset dikirim. Periksa kotak masuk email.',
+      kostaraTr(
+        'Tautan reset dikirim. Periksa kotak masuk email.',
+        'Reset link sent. Check your email inbox.',
+      ),
     );
   }
 }
@@ -234,12 +240,20 @@ class _DialogUbahSandiState extends State<_DialogUbahSandi> {
   Future<void> _simpan() async {
     if (_baru.text.length < 6 || _baru.text != _konfirmasi.text) {
       setState(
-        () => _pesanError = 'Sandi baru min. 6 karakter dan harus sama',
+        () => _pesanError = kostaraTr(
+          'Sandi baru min. 6 karakter dan harus sama',
+          'New password must be at least 6 characters and match',
+        ),
       );
       return;
     }
     if (_lama.text.isEmpty) {
-      setState(() => _pesanError = 'Kata sandi lama wajib diisi');
+      setState(
+        () => _pesanError = kostaraTr(
+          'Kata sandi lama wajib diisi',
+          'Current password is required',
+        ),
+      );
       return;
     }
 
@@ -267,26 +281,35 @@ class _DialogUbahSandiState extends State<_DialogUbahSandi> {
   Widget build(BuildContext context) {
     return AlertDialog(
       backgroundColor: PengaturanPage._cardBackground,
-      title: const Text('Ubah Kata Sandi'),
+      title: Text(context.tr('Ubah Kata Sandi', 'Change Password')),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           TextField(
             controller: _lama,
             obscureText: true,
-            decoration: fieldDecoration(hint: 'Kata sandi lama'),
+            decoration: fieldDecoration(
+              hint: context.tr('Kata sandi lama', 'Current password'),
+            ),
           ),
           const SizedBox(height: 8),
           TextField(
             controller: _baru,
             obscureText: true,
-            decoration: fieldDecoration(hint: 'Kata sandi baru'),
+            decoration: fieldDecoration(
+              hint: context.tr('Kata sandi baru', 'New password'),
+            ),
           ),
           const SizedBox(height: 8),
           TextField(
             controller: _konfirmasi,
             obscureText: true,
-            decoration: fieldDecoration(hint: 'Konfirmasi kata sandi baru'),
+            decoration: fieldDecoration(
+              hint: context.tr(
+                'Konfirmasi kata sandi baru',
+                'Confirm new password',
+              ),
+            ),
           ),
           if (_pesanError != null) ...[
             const SizedBox(height: 12),
@@ -303,7 +326,7 @@ class _DialogUbahSandiState extends State<_DialogUbahSandi> {
       actions: [
         TextButton(
           onPressed: _memuat ? null : () => Navigator.pop(context, false),
-          child: const Text('Batal'),
+          child: Text(context.tr('Batal', 'Cancel')),
         ),
         ElevatedButton(
           onPressed: _memuat ? null : _simpan,
@@ -313,7 +336,7 @@ class _DialogUbahSandiState extends State<_DialogUbahSandi> {
                   height: 16,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : const Text('Simpan'),
+              : Text(context.tr('Simpan', 'Save')),
         ),
       ],
     );
@@ -348,7 +371,12 @@ class _DialogLupaSandiState extends State<_DialogLupaSandi> {
 
   Future<void> _kirim() async {
     if (_email.text.trim().isEmpty) {
-      setState(() => _pesanError = 'Email admin wajib diisi');
+      setState(
+        () => _pesanError = kostaraTr(
+          'Email admin wajib diisi',
+          'Admin email is required',
+        ),
+      );
       return;
     }
 
@@ -373,21 +401,27 @@ class _DialogLupaSandiState extends State<_DialogLupaSandi> {
   Widget build(BuildContext context) {
     return AlertDialog(
       backgroundColor: PengaturanPage._cardBackground,
-      title: const Text('Lupa Kata Sandi'),
+      title: Text(context.tr('Lupa Kata Sandi', 'Forgot Password')),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Tautan reset akan dikirim ke email admin. Buka tautan '
-            'tersebut untuk membuat kata sandi baru.',
-            style: TextStyle(fontSize: 12),
+          Text(
+            context.tr(
+              'Tautan reset akan dikirim ke email admin. Buka tautan '
+              'tersebut untuk membuat kata sandi baru.',
+              'A reset link will be sent to the admin email. Open the link '
+              'to create a new password.',
+            ),
+            style: const TextStyle(fontSize: 12),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _email,
             keyboardType: TextInputType.emailAddress,
-            decoration: fieldDecoration(hint: 'Email admin'),
+            decoration: fieldDecoration(
+              hint: context.tr('Email admin', 'Admin email'),
+            ),
           ),
           if (_pesanError != null) ...[
             const SizedBox(height: 12),
@@ -404,7 +438,7 @@ class _DialogLupaSandiState extends State<_DialogLupaSandi> {
       actions: [
         TextButton(
           onPressed: _memuat ? null : () => Navigator.pop(context, false),
-          child: const Text('Batal'),
+          child: Text(context.tr('Batal', 'Cancel')),
         ),
         ElevatedButton(
           onPressed: _memuat ? null : _kirim,
@@ -414,7 +448,7 @@ class _DialogLupaSandiState extends State<_DialogLupaSandi> {
                   height: 16,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : const Text('Kirim'),
+              : Text(context.tr('Kirim', 'Send')),
         ),
       ],
     );
@@ -426,5 +460,10 @@ String _pesanRamah(Object error) {
   final pesan = teks.replaceFirst(RegExp(r'^[A-Za-z]+Exception:\s*'), '');
   final hurufAwal = pesan.isEmpty ? pesan : pesan[0].toUpperCase();
   final rapi = pesan.isEmpty ? pesan : '$hurufAwal${pesan.substring(1)}';
-  return rapi.isEmpty ? 'Terjadi kesalahan. Silakan coba lagi.' : rapi;
+  return rapi.isEmpty
+      ? kostaraTr(
+          'Terjadi kesalahan. Silakan coba lagi.',
+          'An error occurred. Please try again.',
+        )
+      : rapi;
 }

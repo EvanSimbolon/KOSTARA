@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:kostara/config/app_locale.dart';
 import 'package:kostara/ui/core/motion/kostara_motion.dart';
 
 /// Palet & komponen halaman Profil minimalis-modern KOSTARA
@@ -24,15 +25,17 @@ class KostaraProfileColors {
 class KostaraProfileHeader extends StatelessWidget {
   const KostaraProfileHeader({
     super.key,
-    this.title = 'Profil',
+    this.title,
     this.onBack,
   });
 
-  final String title;
+  final String? title;
   final VoidCallback? onBack;
 
   @override
   Widget build(BuildContext context) {
+    final defaultTitle = context.tr('Profil', 'Profile');
+    final resolvedTitle = title ?? defaultTitle;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
       child: SizedBox(
@@ -78,7 +81,7 @@ class KostaraProfileHeader extends StatelessWidget {
                 ),
               ),
             Text(
-              title,
+              resolvedTitle,
               style: const TextStyle(
                 fontSize: 18.5,
                 fontWeight: FontWeight.w700,
@@ -117,6 +120,7 @@ class KostaraProfileIdentityCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final defaultName = context.tr('Pengguna KOSTARA', 'KOSTARA User');
     final cleanPhotoUrl = fotoUrl?.trim();
     final hasPhoto = cleanPhotoUrl != null && cleanPhotoUrl.isNotEmpty;
 
@@ -195,7 +199,7 @@ class KostaraProfileIdentityCard extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      name.trim().isEmpty ? 'Pengguna KOSTARA' : name.trim(),
+                      name.trim().isEmpty ? defaultName : name.trim(),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -290,6 +294,7 @@ class KostaraProfileSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    KostaraLocaleScope.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -352,6 +357,7 @@ class _KostaraProfileRowTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    KostaraLocaleScope.of(context);
     final textColor = item.isDestructive
         ? KostaraProfileColors.danger
         : KostaraProfileColors.primaryText;

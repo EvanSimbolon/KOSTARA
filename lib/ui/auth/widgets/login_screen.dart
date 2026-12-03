@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'package:kostara/config/app_locale.dart';
 import 'package:kostara/data/services/auth_service.dart';
 import 'package:kostara/routing/app_routes.dart';
 import 'package:kostara/ui/auth/view_models/login_view_model.dart';
@@ -97,9 +98,12 @@ class _LoginScreenState extends State<LoginScreen> {
       );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            'Pendaftaran berhasil! Periksa email untuk konfirmasi lalu masuk.',
+            kostaraTr(
+              'Pendaftaran berhasil! Periksa email untuk konfirmasi lalu masuk.',
+              'Registration successful! Check your email to confirm, then sign in.',
+            ),
           ),
         ),
       );
@@ -116,8 +120,13 @@ class _LoginScreenState extends State<LoginScreen> {
     if (!mounted || terkirim != true) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Tautan reset dikirim. Periksa kotak masuk email.'),
+      SnackBar(
+        content: Text(
+          kostaraTr(
+            'Tautan reset dikirim. Periksa kotak masuk email.',
+            'Reset link sent. Check your email inbox.',
+          ),
+        ),
       ),
     );
   }
@@ -155,12 +164,24 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final isAdmin = widget.isAdmin;
-    final identifierLabel = isAdmin ? 'Email' : 'Email / No. HP';
+    final identifierLabel = isAdmin
+        ? context.tr('Email', 'Email')
+        : context.tr('Email / No. HP', 'Email / Phone No.');
     final identifierHint = isAdmin
-        ? 'nama@email.com'
-        : 'Email atau nomor HP terdaftar';
-    final secretLabel = isAdmin ? 'Kata Sandi' : 'Token';
-    final secretHint = isAdmin ? '••••••••' : 'Masukkan token dari pemilik kos';
+        ? context.tr('nama@email.com', 'name@email.com')
+        : context.tr(
+            'Email atau nomor HP terdaftar',
+            'Registered email or phone number',
+          );
+    final secretLabel = isAdmin
+        ? context.tr('Kata Sandi', 'Password')
+        : context.tr('Token', 'Token');
+    final secretHint = isAdmin
+        ? '••••••••'
+        : context.tr(
+            'Masukkan token dari pemilik kos',
+            'Enter token from boarding house owner',
+          );
     final isBusy = _viewModel.isLoading || _googleLoading;
 
     return Scaffold(
@@ -217,9 +238,9 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               const SizedBox(height: 36),
               // Judul Login rata kiri tegas seperti referensi
-              const Text(
-                'Login',
-                style: TextStyle(
+              Text(
+                context.tr('Login', 'Login'),
+                style: const TextStyle(
                   fontSize: 30,
                   fontWeight: FontWeight.w700,
                   color: _primaryInk,
@@ -228,7 +249,15 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               const SizedBox(height: 4),
               Text(
-                isAdmin ? 'Masuk ke akun pemilik kos' : 'Masuk ke akun penghuni',
+                isAdmin
+                    ? context.tr(
+                        'Masuk ke akun pemilik kos',
+                        'Sign in to owner account',
+                      )
+                    : context.tr(
+                        'Masuk ke akun penghuni',
+                        'Sign in to tenant account',
+                      ),
                 style: const TextStyle(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w400,
@@ -288,7 +317,9 @@ class _LoginScreenState extends State<LoginScreen> {
                 decoration: _buildFieldDecoration(
                   hintText: secretHint,
                   suffixIcon: IconButton(
-                    tooltip: _obscureSecret ? 'Tampilkan' : 'Sembunyikan',
+                    tooltip: _obscureSecret
+                        ? context.tr('Tampilkan', 'Show')
+                        : context.tr('Sembunyikan', 'Hide'),
                     onPressed: () {
                       setState(() => _obscureSecret = !_obscureSecret);
                     },
@@ -318,9 +349,9 @@ class _LoginScreenState extends State<LoginScreen> {
                       minimumSize: Size.zero,
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
-                    child: const Text(
-                      'Lupa kata sandi?',
-                      style: TextStyle(
+                    child: Text(
+                      context.tr('Lupa kata sandi?', 'Forgot password?'),
+                      style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w500,
                         color: _primaryInk,
@@ -382,9 +413,9 @@ class _LoginScreenState extends State<LoginScreen> {
                               color: Colors.white,
                             ),
                           )
-                        : const Text(
-                            'Login',
-                            style: TextStyle(
+                        : Text(
+                            context.tr('Login', 'Login'),
+                            style: const TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w700,
                               color: Colors.white,
@@ -406,11 +437,11 @@ class _LoginScreenState extends State<LoginScreen> {
                         thickness: 1,
                       ),
                     ),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 14),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
                       child: Text(
-                        'Atau',
-                        style: TextStyle(
+                        context.tr('Atau', 'Or'),
+                        style: const TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w400,
                           color: _mutedInk,
@@ -431,7 +462,10 @@ class _LoginScreenState extends State<LoginScreen> {
                     enabled: !isBusy,
                     pressedScale: 0.94,
                     child: Tooltip(
-                      message: 'Masuk / Daftar dengan Google',
+                      message: context.tr(
+                        'Masuk / Daftar dengan Google',
+                        'Sign in / Sign up with Google',
+                      ),
                       child: Container(
                         width: 56,
                         height: 56,
@@ -475,18 +509,21 @@ class _LoginScreenState extends State<LoginScreen> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Text(
-                        'Belum punya akun pemilik? ',
-                        style: TextStyle(
+                      Text(
+                        context.tr(
+                          'Belum punya akun pemilik? ',
+                          "Don't have an owner account? ",
+                        ),
+                        style: const TextStyle(
                           fontSize: 13,
                           color: _mutedInk,
                         ),
                       ),
                       GestureDetector(
                         onTap: isBusy ? null : _daftar,
-                        child: const Text(
-                          'Daftar',
-                          style: TextStyle(
+                        child: Text(
+                          context.tr('Daftar', 'Sign Up'),
+                          style: const TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
                             color: _brandBrown,
@@ -596,7 +633,12 @@ class _GoogleLogoPainter extends CustomPainter {
 String _pesanRamah(Object error) {
   final teks = error.toString();
   final pesan = teks.replaceFirst(RegExp(r'^[A-Za-z]+Exception:\s*'), '');
-  if (pesan.isEmpty) return 'Terjadi kesalahan. Silakan coba lagi.';
+  if (pesan.isEmpty) {
+    return kostaraTr(
+      'Terjadi kesalahan. Silakan coba lagi.',
+      'An error occurred. Please try again.',
+    );
+  }
   return pesan[0].toUpperCase() + pesan.substring(1);
 }
 
@@ -645,13 +687,21 @@ class _DialogDaftarOwnerState extends State<_DialogDaftarOwner> {
     if (_namaCtrl.text.trim().isEmpty ||
         _kosCtrl.text.trim().isEmpty ||
         _emailCtrl.text.trim().isEmpty) {
-      setState(() => _pesanError = 'Semua kolom wajib diisi.');
+      setState(
+        () => _pesanError = kostaraTr(
+          'Semua kolom wajib diisi.',
+          'All fields are required.',
+        ),
+      );
       return;
     }
     if (_sandiCtrl.text.length < 6 ||
         _sandiCtrl.text != _konfirmasiCtrl.text) {
       setState(
-        () => _pesanError = 'Kata sandi minimal 6 karakter dan harus sama.',
+        () => _pesanError = kostaraTr(
+          'Kata sandi minimal 6 karakter dan harus sama.',
+          'Password must be at least 6 characters and match.',
+        ),
       );
       return;
     }
@@ -681,46 +731,61 @@ class _DialogDaftarOwnerState extends State<_DialogDaftarOwner> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Daftar Akun Pemilik'),
+      title: Text(context.tr('Daftar Akun Pemilik', 'Register Owner Account')),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Buat akun pemilik kos baru menggunakan email Anda sendiri.',
-              style: TextStyle(fontSize: 12),
+            Text(
+              context.tr(
+                'Buat akun pemilik kos baru menggunakan email Anda sendiri.',
+                'Create a new boarding house owner account using your own email.',
+              ),
+              style: const TextStyle(fontSize: 12),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: _namaCtrl,
-              decoration: const InputDecoration(hintText: 'Nama lengkap'),
+              decoration: InputDecoration(
+                hintText: context.tr('Nama lengkap', 'Full name'),
+              ),
             ),
             const SizedBox(height: 8),
             TextField(
               controller: _kosCtrl,
-              decoration: const InputDecoration(hintText: 'Nama kos'),
+              decoration: InputDecoration(
+                hintText: context.tr('Nama kos', 'Boarding house name'),
+              ),
             ),
             const SizedBox(height: 8),
             TextField(
               controller: _emailCtrl,
               keyboardType: TextInputType.emailAddress,
-              decoration: const InputDecoration(hintText: 'Email pemilik'),
+              decoration: InputDecoration(
+                hintText: context.tr('Email pemilik', 'Owner email'),
+              ),
             ),
             const SizedBox(height: 8),
             TextField(
               controller: _sandiCtrl,
               obscureText: true,
-              decoration: const InputDecoration(
-                hintText: 'Kata sandi (min. 6 karakter)',
+              decoration: InputDecoration(
+                hintText: context.tr(
+                  'Kata sandi (min. 6 karakter)',
+                  'Password (min. 6 characters)',
+                ),
               ),
             ),
             const SizedBox(height: 8),
             TextField(
               controller: _konfirmasiCtrl,
               obscureText: true,
-              decoration: const InputDecoration(
-                hintText: 'Konfirmasi kata sandi',
+              decoration: InputDecoration(
+                hintText: context.tr(
+                  'Konfirmasi kata sandi',
+                  'Confirm password',
+                ),
               ),
             ),
             if (_pesanError != null) ...[
@@ -736,7 +801,7 @@ class _DialogDaftarOwnerState extends State<_DialogDaftarOwner> {
       actions: [
         TextButton(
           onPressed: _memuat ? null : () => Navigator.of(context).pop(),
-          child: const Text('Batal'),
+          child: Text(context.tr('Batal', 'Cancel')),
         ),
         ElevatedButton(
           onPressed: _memuat ? null : _submit,
@@ -746,7 +811,7 @@ class _DialogDaftarOwnerState extends State<_DialogDaftarOwner> {
                   height: 16,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : const Text('Daftar'),
+              : Text(context.tr('Daftar', 'Sign Up')),
         ),
       ],
     );
@@ -783,7 +848,12 @@ class _DialogLupaSandiState extends State<_DialogLupaSandi> {
 
   Future<void> _submit() async {
     if (_emailCtrl.text.trim().isEmpty) {
-      setState(() => _pesanError = 'Email admin wajib diisi');
+      setState(
+        () => _pesanError = kostaraTr(
+          'Email admin wajib diisi',
+          'Admin email is required',
+        ),
+      );
       return;
     }
 
@@ -809,21 +879,27 @@ class _DialogLupaSandiState extends State<_DialogLupaSandi> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Lupa Kata Sandi'),
+      title: Text(context.tr('Lupa Kata Sandi', 'Forgot Password')),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Masukkan email admin. Tautan untuk membuat kata sandi baru '
-            'akan dikirim ke email tersebut.',
-            style: TextStyle(fontSize: 12),
+          Text(
+            context.tr(
+              'Masukkan email admin. Tautan untuk membuat kata sandi baru '
+              'akan dikirim ke email tersebut.',
+              'Enter the admin email. A link to create a new password '
+              'will be sent to that email.',
+            ),
+            style: const TextStyle(fontSize: 12),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _emailCtrl,
             keyboardType: TextInputType.emailAddress,
-            decoration: const InputDecoration(hintText: 'Email admin'),
+            decoration: InputDecoration(
+              hintText: context.tr('Email admin', 'Admin email'),
+            ),
           ),
           if (_pesanError != null) ...[
             const SizedBox(height: 12),
@@ -837,7 +913,7 @@ class _DialogLupaSandiState extends State<_DialogLupaSandi> {
       actions: [
         TextButton(
           onPressed: _memuat ? null : () => Navigator.of(context).pop(),
-          child: const Text('Batal'),
+          child: Text(context.tr('Batal', 'Cancel')),
         ),
         ElevatedButton(
           onPressed: _memuat ? null : _submit,
@@ -847,7 +923,7 @@ class _DialogLupaSandiState extends State<_DialogLupaSandi> {
                   height: 16,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : const Text('Kirim'),
+              : Text(context.tr('Kirim', 'Send')),
         ),
       ],
     );

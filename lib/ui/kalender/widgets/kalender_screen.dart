@@ -1,9 +1,138 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:kostara/config/app_locale.dart';
 import 'package:kostara/data/services/auth_service.dart';
+import 'package:kostara/data/services/maintenance_service.dart';
 import 'package:kostara/data/services/supabase_service.dart';
 import 'package:kostara/ui/core/motion/kostara_motion.dart';
+
+/// Menghilangkan agenda duplikat pada kalender saat keluhan penghuni yang
+/// diproses juga menghasilkan baris cermin di tabel `maintenance`.
+/// Informasi tambahan dari baris maintenance (seperti teknisi, foto bukti
+/// penyelesaian, atau status selesai) digabung ke entri keluhan sehingga
+/// kalender hanya menampilkan satu agenda terpadu per laporan.
+List<Map<String, dynamic>> deduplicateKeluhanMaintenanceAgenda(
+  List<Map<String, dynamic>> items,
+) {
+  String norm(dynamic raw) => (raw?.toString() ?? '').trim().toLowerCase();
+
+  String extractMaintenanceJenis(Map<String, dynamic> m) {
+    final rawJenis = norm(m['jenis_perawatan']);
+    if (rawJenis.isNotEmpty) return rawJenis;
+    final judul = norm(m['judul']);
+    final bulletIdx = judul.indexOf(' • kamar ');
+    if (bulletIdx > 0) return judul.substring(0, bulletIdx).trim();
+    return judul;
+  }
+
+  final keluhanClones = <int, Map<String, dynamic>>{};
+  for (var i = 0; i < items.length; i++) {
+    if (items[i]['tipe'] == 'keluhan') {
+      keluhanClones[i] = Map<String, dynamic>.from(items[i]);
+    }
+  }
+
+  bool matchesKeluhan(Map<String, dynamic> m, Map<String, dynamic> k) {
+    final mCatatan = norm(m['catatan']);
+    if (!MaintenanceService.isCatatanDariKeluhan(mCatatan)) return false;
+
+    final mKamar = norm(m['kamar']);
+    final kKamar = norm(k['kamar']);
+    final kamarCocok =
+        mKamar.isEmpty ||
+        kKamar.isEmpty ||
+        mKamar == '-' ||
+        kKamar == '-' ||
+        mKamar == kKamar;
+    if (!kamarCocok) return false;
+
+    final kJudul = norm(k['judul']);
+    if (kJudul.isEmpty) return false;
+    final kFasilitas = norm(k['fasilitas']);
+    final expectedJenis = kFasilitas.isNotEmpty
+        ? '$kJudul ($kFasilitas)'
+        : '$kJudul (-)';
+    final mJenis = extractMaintenanceJenis(m);
+    final jenisCocok =
+        mJenis == expectedJenis ||
+        mJenis == kJudul ||
+        mJenis.startsWith('$kJudul (');
+    if (!jenisCocok) return false;
+
+    final kPelapor = norm(k['pelapor']);
+    final kCatatan = norm(k['catatan']);
+    final colonIdx = mCatatan.indexOf(':');
+    if (colonIdx > 'dari keluhan '.length && kPelapor.isNotEmpty) {
+      final mPelapor = mCatatan
+          .substring('dari keluhan '.length, colonIdx)
+          .trim();
+      if (mPelapor.isNotEmpty && mPelapor != kPelapor) {
+        return false;
+      }
+    }
+    if (colonIdx > 0 && kCatatan.isNotEmpty && kCatatan != '-') {
+      final mDesc = mCatatan.substring(colonIdx + 1).trim();
+      if (mDesc.isNotEmpty &&
+          mDesc != '-' &&
+          !mDesc.contains(kCatatan) &&
+          !kCatatan.contains(mDesc)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  final skippedMaintenanceIndices = <int>{};
+  for (var i = 0; i < items.length; i++) {
+    final item = items[i];
+    if (item['tipe'] != 'maintenance') continue;
+
+    Map<String, dynamic>? matchedKeluhan;
+    for (final k in keluhanClones.values) {
+      if (matchesKeluhan(item, k)) {
+        matchedKeluhan = k;
+        break;
+      }
+    }
+
+    if (matchedKeluhan != null) {
+      skippedMaintenanceIndices.add(i);
+
+      final mTeknisi = item['teknisi']?.toString().trim();
+      final kTeknisi = matchedKeluhan['teknisi']?.toString().trim();
+      if ((kTeknisi == null || kTeknisi.isEmpty) &&
+          mTeknisi != null &&
+          mTeknisi.isNotEmpty) {
+        matchedKeluhan['teknisi'] = mTeknisi;
+      }
+
+      final mFoto = item['foto_selesai_url']?.toString().trim();
+      final kFoto = matchedKeluhan['foto_selesai_url']?.toString().trim();
+      if ((kFoto == null || kFoto.isEmpty) &&
+          mFoto != null &&
+          mFoto.isNotEmpty) {
+        matchedKeluhan['foto_selesai_url'] = mFoto;
+      }
+
+      if (norm(item['status']) == 'selesai' &&
+          norm(matchedKeluhan['status']) != 'selesai') {
+        matchedKeluhan['status'] = 'selesai';
+      }
+    }
+  }
+
+  final result = <Map<String, dynamic>>[];
+  for (var i = 0; i < items.length; i++) {
+    if (skippedMaintenanceIndices.contains(i)) continue;
+    if (keluhanClones.containsKey(i)) {
+      result.add(keluhanClones[i]!);
+    } else {
+      result.add(items[i]);
+    }
+  }
+  return result;
+}
 
 class KalenderScreen extends StatefulWidget {
   const KalenderScreen({super.key});
@@ -28,7 +157,7 @@ class _KalenderScreenState extends State<KalenderScreen> {
   static const Color _keluhanColor = Color(0xFF7C5CFC);
   static const Color _acaraColor = Color(0xFF2E86DE);
 
-  static const List<String> _monthNames = [
+  static const List<String> _monthNamesId = [
     'Januari',
     'Februari',
     'Maret',
@@ -43,7 +172,22 @@ class _KalenderScreenState extends State<KalenderScreen> {
     'Desember',
   ];
 
-  static const List<String> _shortMonthNames = [
+  static const List<String> _monthNamesEn = [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+  ];
+
+  static const List<String> _shortMonthNamesId = [
     'Jan',
     'Feb',
     'Mar',
@@ -58,7 +202,22 @@ class _KalenderScreenState extends State<KalenderScreen> {
     'Des',
   ];
 
-  static const List<String> _dayNames = [
+  static const List<String> _shortMonthNamesEn = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+
+  static const List<String> _dayNamesId = [
     'Senin',
     'Selasa',
     'Rabu',
@@ -68,7 +227,17 @@ class _KalenderScreenState extends State<KalenderScreen> {
     'Minggu',
   ];
 
-  static const List<String> _weekdays = [
+  static const List<String> _dayNamesEn = [
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+    'Saturday',
+    'Sunday',
+  ];
+
+  static const List<String> _weekdaysId = [
     'Min',
     'Sen',
     'Sel',
@@ -77,6 +246,29 @@ class _KalenderScreenState extends State<KalenderScreen> {
     'Jum',
     'Sab',
   ];
+
+  static const List<String> _weekdaysEn = [
+    'Sun',
+    'Mon',
+    'Tue',
+    'Wed',
+    'Thu',
+    'Fri',
+    'Sat',
+  ];
+
+  List<String> get _monthNames =>
+      KostaraLocaleService.instance.isEnglish ? _monthNamesEn : _monthNamesId;
+
+  List<String> get _shortMonthNames => KostaraLocaleService.instance.isEnglish
+      ? _shortMonthNamesEn
+      : _shortMonthNamesId;
+
+  List<String> get _dayNames =>
+      KostaraLocaleService.instance.isEnglish ? _dayNamesEn : _dayNamesId;
+
+  List<String> get _weekdays =>
+      KostaraLocaleService.instance.isEnglish ? _weekdaysEn : _weekdaysId;
 
   late DateTime _visibleMonth;
   late DateTime _selectedDate;
@@ -164,22 +356,23 @@ class _KalenderScreenState extends State<KalenderScreen> {
     final normalized = (rawStatus ?? '').trim().toLowerCase();
     if (normalized.isEmpty) {
       return switch (tipe) {
-        'pembayaran' => 'Belum Bayar',
-        'maintenance' => 'Terjadwal',
-        'keluhan' => 'Dilaporkan',
-        _ => 'Terjadwal',
+        'pembayaran' => kostaraTr('Belum Bayar', 'Unpaid'),
+        'maintenance' => kostaraTr('Terjadwal', 'Scheduled'),
+        'keluhan' => kostaraTr('Dilaporkan', 'Reported'),
+        _ => kostaraTr('Terjadwal', 'Scheduled'),
       };
     }
     return switch (normalized) {
-      'belum_bayar' => 'Belum Bayar',
-      'dibayar_sebagian' => 'Dibayar Sebagian',
-      'terlambat' => 'Terlambat',
-      'lunas' => 'Lunas',
-      'dilaporkan' => 'Dilaporkan',
-      'diproses' || 'proses' => 'Diproses',
-      'selesai' => 'Selesai',
-      'terjadwal' => 'Terjadwal',
-      'dibatalkan' => 'Dibatalkan',
+      'belum_bayar' => kostaraTr('Belum Bayar', 'Unpaid'),
+      'dibayar_sebagian' => kostaraTr('Dibayar Sebagian', 'Partially Paid'),
+      'terlambat' => kostaraTr('Terlambat', 'Overdue'),
+      'lunas' => kostaraTr('Lunas', 'Paid'),
+      'dilaporkan' => kostaraTr('Dilaporkan', 'Reported'),
+      'diproses' || 'proses' => kostaraTr('Diproses', 'In Progress'),
+      'selesai' => kostaraTr('Selesai', 'Completed'),
+      'terjadwal' => kostaraTr('Terjadwal', 'Scheduled'),
+      'dibatalkan' => kostaraTr('Dibatalkan', 'Cancelled'),
+      'ditolak' => kostaraTr('Ditolak', 'Rejected'),
       _ =>
         rawStatus!.trim()[0].toUpperCase() +
             rawStatus.trim().substring(1).replaceAll('_', ' '),
@@ -197,10 +390,10 @@ class _KalenderScreenState extends State<KalenderScreen> {
 
   String _categoryLabel(String? tipe) {
     return switch (tipe) {
-      'pembayaran' => 'Tagihan',
-      'maintenance' => 'Maintenance',
-      'keluhan' => 'Keluhan',
-      _ => 'Acara',
+      'pembayaran' => kostaraTr('Tagihan', 'Bill'),
+      'maintenance' => kostaraTr('Maintenance', 'Maintenance'),
+      'keluhan' => kostaraTr('Keluhan', 'Complaint'),
+      _ => kostaraTr('Acara', 'Event'),
     };
   }
 
@@ -340,9 +533,10 @@ class _KalenderScreenState extends State<KalenderScreen> {
 
           if (dueDate != null) {
             final penyewaan = t['penyewaan'] as Map<String, dynamic>?;
-            final nama =
-                penyewaan?['pengguna']?['nama_lengkap']?.toString() ??
-                'Penghuni';
+            final rawNama =
+                penyewaan?['pengguna']?['nama_lengkap']?.toString().trim();
+            final hasCustomNama = rawNama != null && rawNama.isNotEmpty;
+            final nama = hasCustomNama ? rawNama : 'Penghuni';
             final kamar =
                 penyewaan?['kamar']?['nomor_kamar']?.toString() ?? '-';
             final nominalFormatted = _formatRupiah(t['jumlah_tagihan']);
@@ -351,7 +545,7 @@ class _KalenderScreenState extends State<KalenderScreen> {
             String? periodeInfo;
             if (periodeMulai != null && periodeSelesai != null) {
               periodeInfo =
-                  'Periode ${periodeMulai.day} ${_shortMonthNames[periodeMulai.month - 1]} ${periodeMulai.year} - ${periodeSelesai.day} ${_shortMonthNames[periodeSelesai.month - 1]} ${periodeSelesai.year}';
+                  'Periode ${periodeMulai.day} ${_shortMonthNamesId[periodeMulai.month - 1]} ${periodeMulai.year} - ${periodeSelesai.day} ${_shortMonthNamesId[periodeSelesai.month - 1]} ${periodeSelesai.year}';
             }
 
             combinedAgenda.add({
@@ -367,6 +561,10 @@ class _KalenderScreenState extends State<KalenderScreen> {
               'nominal': nominalFormatted,
               'kamar': kamar,
               'pelapor': isTenant ? null : nama,
+              'has_custom_pelapor': hasCustomNama,
+              'is_tenant': isTenant,
+              'periode_mulai': periodeMulai,
+              'periode_selesai': periodeSelesai,
               'status': statusTagihan,
               'tipe': 'pembayaran',
             });
@@ -407,9 +605,12 @@ class _KalenderScreenState extends State<KalenderScreen> {
                   'tanggal': jatuhTempo,
                   'judul': 'Jatuh Tempo - $nominal',
                   'catatan':
-                      'Estimasi 1 bulan sejak mulai sewa (${mulai.day} ${_shortMonthNames[mulai.month - 1]} ${mulai.year}) • Kamar $nomorKamar',
+                      'Estimasi 1 bulan sejak mulai sewa (${mulai.day} ${_shortMonthNamesId[mulai.month - 1]} ${mulai.year}) • Kamar $nomorKamar',
                   'nominal': nominal,
                   'kamar': nomorKamar,
+                  'is_tenant': true,
+                  'is_fallback_sewa': true,
+                  'sewa_mulai': mulai,
                   'status': 'belum_bayar',
                   'tipe': 'pembayaran',
                 });
@@ -452,9 +653,10 @@ class _KalenderScreenState extends State<KalenderScreen> {
                 mulai.month + 1,
                 mulai.day,
               );
-              final nama =
-                  (s['pengguna'] as Map?)?['nama_lengkap']?.toString() ??
-                  'Penghuni';
+              final rawNama =
+                  (s['pengguna'] as Map?)?['nama_lengkap']?.toString().trim();
+              final hasCustomNama = rawNama != null && rawNama.isNotEmpty;
+              final nama = hasCustomNama ? rawNama : 'Penghuni';
               final nomorKamar =
                   (s['kamar'] as Map?)?['nomor_kamar']?.toString() ?? '-';
               final nominal = _formatRupiah(s['harga_sewa_disepakati']);
@@ -462,10 +664,14 @@ class _KalenderScreenState extends State<KalenderScreen> {
                 'tanggal': jatuhTempo,
                 'judul': 'Jatuh Tempo: $nama (Kamar $nomorKamar)',
                 'catatan':
-                    'Estimasi 1 bulan sejak mulai sewa (${mulai.day} ${_shortMonthNames[mulai.month - 1]} ${mulai.year})',
+                    'Estimasi 1 bulan sejak mulai sewa (${mulai.day} ${_shortMonthNamesId[mulai.month - 1]} ${mulai.year})',
                 'nominal': nominal,
                 'kamar': nomorKamar,
                 'pelapor': nama,
+                'has_custom_pelapor': hasCustomNama,
+                'is_tenant': false,
+                'is_fallback_sewa': true,
+                'sewa_mulai': mulai,
                 'status': 'belum_bayar',
                 'tipe': 'pembayaran',
               });
@@ -510,9 +716,9 @@ class _KalenderScreenState extends State<KalenderScreen> {
           final nomorKamar = kamar is Map
               ? kamar['nomor_kamar']?.toString()
               : null;
-          final jenis =
-              m['jenis_perawatan']?.toString().trim() ??
-              'Maintenance Fasilitas';
+          final rawJenis = m['jenis_perawatan']?.toString().trim();
+          final hasCustomJenis = rawJenis != null && rawJenis.isNotEmpty;
+          final jenis = hasCustomJenis ? rawJenis : 'Maintenance Fasilitas';
           final status = m['status']?.toString().trim();
           final catatan = m['catatan']?.toString().trim();
           final teknisi = m['teknisi']?.toString().trim();
@@ -528,6 +734,8 @@ class _KalenderScreenState extends State<KalenderScreen> {
             'id': m['id']?.toString(),
             'tanggal': DateTime(parsed.year, parsed.month, parsed.day),
             'judul': judul,
+            'jenis_perawatan': jenis,
+            'has_custom_jenis': hasCustomJenis,
             'catatan': catatan != null && catatan.isNotEmpty ? catatan : null,
             'teknisi': teknisi != null && teknisi.isNotEmpty ? teknisi : null,
             'kamar': nomorKamar,
@@ -563,9 +771,9 @@ class _KalenderScreenState extends State<KalenderScreen> {
             final nomorKamar = kamar is Map
                 ? kamar['nomor_kamar']?.toString()
                 : null;
-            final jenis =
-                m['jenis_pemeliharaan']?.toString().trim() ??
-                'Maintenance Fasilitas';
+            final rawJenis = m['jenis_pemeliharaan']?.toString().trim();
+            final hasCustomJenis = rawJenis != null && rawJenis.isNotEmpty;
+            final jenis = hasCustomJenis ? rawJenis : 'Maintenance Fasilitas';
             final deskripsi = m['deskripsi']?.toString().trim();
             combinedAgenda.add({
               'id': m['id']?.toString(),
@@ -575,6 +783,8 @@ class _KalenderScreenState extends State<KalenderScreen> {
                 if (nomorKamar != null && nomorKamar.isNotEmpty)
                   'Kamar $nomorKamar',
               ].join(' • '),
+              'jenis_perawatan': jenis,
+              'has_custom_jenis': hasCustomJenis,
               'catatan': deskripsi != null && deskripsi.isNotEmpty
                   ? deskripsi
                   : null,
@@ -710,12 +920,12 @@ class _KalenderScreenState extends State<KalenderScreen> {
           final fasilitasNama =
               fkJenis?['nama_fasilitas']?.toString() ??
               row['fasilitas_nama']?.toString();
-          final namaPelapor =
-              pengguna?['nama_lengkap']?.toString() ?? 'Penghuni';
-          final judulKeluhan =
-              row['judul']?.toString().trim().isNotEmpty == true
-                  ? row['judul'].toString().trim()
-                  : 'Keluhan Fasilitas';
+          final rawPelapor = pengguna?['nama_lengkap']?.toString().trim();
+          final hasCustomPelapor = rawPelapor != null && rawPelapor.isNotEmpty;
+          final namaPelapor = hasCustomPelapor ? rawPelapor : 'Penghuni';
+          final rawJudul = row['judul']?.toString().trim();
+          final hasCustomJudul = rawJudul != null && rawJudul.isNotEmpty;
+          final judulKeluhan = hasCustomJudul ? rawJudul : 'Keluhan Fasilitas';
           final deskripsi = row['deskripsi']?.toString().trim();
           final fotoKeluhanUrl = row['foto_url']?.toString().trim();
           final fotoSelesaiUrl = row['foto_selesai_url']?.toString().trim();
@@ -724,10 +934,12 @@ class _KalenderScreenState extends State<KalenderScreen> {
             'id': row['id']?.toString(),
             'tanggal': DateTime(eventDate.year, eventDate.month, eventDate.day),
             'judul': judulKeluhan,
+            'has_custom_judul': hasCustomJudul,
             'catatan':
                 deskripsi != null && deskripsi.isNotEmpty ? deskripsi : null,
             'status': statusRaw,
             'pelapor': namaPelapor,
+            'has_custom_pelapor': hasCustomPelapor,
             'kamar': nomorKamar,
             'fasilitas':
                 fasilitasNama != null && fasilitasNama.trim().isNotEmpty
@@ -763,10 +975,13 @@ class _KalenderScreenState extends State<KalenderScreen> {
           final parsed = _parseLocalDateTime(a['mulai_pada']);
           if (parsed == null) continue;
           final deskripsi = a['deskripsi']?.toString().trim();
+          final rawJudul = a['judul']?.toString().trim();
+          final hasCustomJudul = rawJudul != null && rawJudul.isNotEmpty;
           combinedAgenda.add({
             'id': a['id']?.toString(),
             'tanggal': DateTime(parsed.year, parsed.month, parsed.day),
-            'judul': a['judul']?.toString().trim() ?? 'Agenda Kos',
+            'judul': hasCustomJudul ? rawJudul : 'Agenda Kos',
+            'has_custom_judul': hasCustomJudul,
             'catatan':
                 deskripsi != null && deskripsi.isNotEmpty ? deskripsi : null,
             'status': 'Terjadwal',
@@ -778,16 +993,124 @@ class _KalenderScreenState extends State<KalenderScreen> {
       }
     }
 
+    // Gabungkan & hilangkan duplikasi antara keluhan dan maintenance turunannya
+    final deduplicatedAgenda = deduplicateKeluhanMaintenanceAgenda(
+      combinedAgenda,
+    );
+
     // Urutkan berdasarkan tanggal terdekat
-    combinedAgenda.sort(
+    deduplicatedAgenda.sort(
       (a, b) => (a['tanggal'] as DateTime).compareTo(b['tanggal'] as DateTime),
     );
 
-    return combinedAgenda;
+    return deduplicatedAgenda;
+  }
+
+  String? _resolvePelapor(BuildContext context, Map<String, dynamic> item) {
+    final pelapor = item['pelapor']?.toString().trim();
+    if (pelapor == null || pelapor.isEmpty) return null;
+    if (item['has_custom_pelapor'] == false) {
+      return context.tr('Penghuni', 'Tenant');
+    }
+    return pelapor;
+  }
+
+  String _resolveAgendaTitle(BuildContext context, Map<String, dynamic> item) {
+    final tipe = item['tipe']?.toString();
+    if (tipe == 'pembayaran') {
+      final isTenant = item['is_tenant'] == true;
+      final nominal = item['nominal']?.toString() ?? '';
+      if (isTenant) {
+        return context.tr('Jatuh Tempo - $nominal', 'Due Date - $nominal');
+      }
+      final nama =
+          _resolvePelapor(context, item) ?? context.tr('Penghuni', 'Tenant');
+      final kamar = item['kamar']?.toString() ?? '-';
+      return context.tr(
+        'Jatuh Tempo: $nama (Kamar $kamar)',
+        'Due Date: $nama (Room $kamar)',
+      );
+    }
+    if (tipe == 'maintenance') {
+      final jenis = item['has_custom_jenis'] == false
+          ? context.tr('Maintenance Fasilitas', 'Facility Maintenance')
+          : (item['jenis_perawatan']?.toString().trim() ??
+                context.tr('Maintenance Fasilitas', 'Facility Maintenance'));
+      final kamar = item['kamar']?.toString().trim();
+      return [
+        jenis,
+        if (kamar != null && kamar.isNotEmpty)
+          '${context.tr('Kamar', 'Room')} $kamar',
+      ].join(' • ');
+    }
+    if (tipe == 'keluhan') {
+      if (item['has_custom_judul'] == false) {
+        return context.tr('Keluhan Fasilitas', 'Facility Complaint');
+      }
+      return item['judul']?.toString() ?? context.tr('Agenda', 'Event');
+    }
+    if (tipe == 'acara') {
+      if (item['has_custom_judul'] == false) {
+        return context.tr('Agenda Kos', 'Boarding House Event');
+      }
+      return item['judul']?.toString() ?? context.tr('Agenda', 'Event');
+    }
+    return item['judul']?.toString() ?? context.tr('Agenda', 'Event');
+  }
+
+  String? _resolveAgendaNote(BuildContext context, Map<String, dynamic> item) {
+    final tipe = item['tipe']?.toString();
+    if (tipe == 'pembayaran') {
+      final kamar = item['kamar']?.toString() ?? '-';
+      final nominal = item['nominal']?.toString() ?? '';
+      final isTenant = item['is_tenant'] == true;
+      final isFallbackSewa = item['is_fallback_sewa'] == true;
+      final sewaMulai = item['sewa_mulai'] as DateTime?;
+      if (isFallbackSewa && sewaMulai != null) {
+        final mulaiText =
+            '${sewaMulai.day} ${_shortMonthNames[sewaMulai.month - 1]} ${sewaMulai.year}';
+        if (isTenant) {
+          return context.tr(
+            'Estimasi 1 bulan sejak mulai sewa ($mulaiText) • Kamar $kamar',
+            'Estimated 1 month from lease start ($mulaiText) • Room $kamar',
+          );
+        }
+        return context.tr(
+          'Estimasi 1 bulan sejak mulai sewa ($mulaiText)',
+          'Estimated 1 month from lease start ($mulaiText)',
+        );
+      }
+      final periodeMulai = item['periode_mulai'] as DateTime?;
+      final periodeSelesai = item['periode_selesai'] as DateTime?;
+      if (periodeMulai != null && periodeSelesai != null) {
+        final mulaiText =
+            '${periodeMulai.day} ${_shortMonthNames[periodeMulai.month - 1]} ${periodeMulai.year}';
+        final selesaiText =
+            '${periodeSelesai.day} ${_shortMonthNames[periodeSelesai.month - 1]} ${periodeSelesai.year}';
+        return context.tr(
+          'Periode $mulaiText - $selesaiText',
+          'Period $mulaiText - $selesaiText',
+        );
+      }
+      final statusTagihan = (item['status']?.toString() ?? '').toLowerCase();
+      if (statusTagihan == 'terlambat') {
+        return context.tr(
+          'Tagihan sewa bulanan telah melewati tanggal jatuh tempo. Mohon segera lakukan pembayaran.',
+          'Monthly rent bill is past its due date. Please make a payment soon.',
+        );
+      }
+      return context.tr(
+        'Tagihan sewa bulanan untuk Kamar $kamar sebesar $nominal.',
+        'Monthly rent bill for Room $kamar of $nominal.',
+      );
+    }
+    final catatan = item['catatan']?.toString().trim();
+    return catatan != null && catatan.isNotEmpty ? catatan : null;
   }
 
   @override
   Widget build(BuildContext context) {
+    KostaraLocaleScope.of(context);
     return Scaffold(
       backgroundColor: _background,
       body: FutureBuilder<List<Map<String, dynamic>>>(
@@ -874,7 +1197,7 @@ class _KalenderScreenState extends State<KalenderScreen> {
                 shape: const CircleBorder(),
                 clipBehavior: Clip.antiAlias,
                 child: IconButton(
-                  tooltip: 'Kembali',
+                  tooltip: context.tr('Kembali', 'Back'),
                   icon: const Icon(
                     Icons.chevron_left_rounded,
                     color: Colors.white,
@@ -889,9 +1212,9 @@ class _KalenderScreenState extends State<KalenderScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Text(
-                      'Kalender',
-                      style: TextStyle(
+                    Text(
+                      context.tr('Kalender', 'Calendar'),
+                      style: const TextStyle(
                         color: Colors.white,
                         fontSize: 20,
                         fontFamily: 'Inter',
@@ -902,7 +1225,10 @@ class _KalenderScreenState extends State<KalenderScreen> {
                     const SizedBox(height: 2),
                     Text(
                       monthCount > 0
-                          ? '$monthCount agenda di ${_monthNames[_visibleMonth.month - 1]} ${_visibleMonth.year}'
+                          ? context.tr(
+                              '$monthCount agenda di ${_monthNames[_visibleMonth.month - 1]} ${_visibleMonth.year}',
+                              '$monthCount ${monthCount == 1 ? 'event' : 'events'} in ${_monthNames[_visibleMonth.month - 1]} ${_visibleMonth.year}',
+                            )
                           : '${_monthNames[_visibleMonth.month - 1]} ${_visibleMonth.year}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -924,23 +1250,23 @@ class _KalenderScreenState extends State<KalenderScreen> {
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
                     onTap: _jumpToToday,
-                    child: const Padding(
-                      padding: EdgeInsets.symmetric(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
                         horizontal: 12,
                         vertical: 7,
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(
+                          const Icon(
                             Icons.today_rounded,
                             color: Colors.white,
                             size: 15,
                           ),
-                          SizedBox(width: 5),
+                          const SizedBox(width: 5),
                           Text(
-                            'Hari Ini',
-                            style: TextStyle(
+                            context.tr('Hari Ini', 'Today'),
+                            style: const TextStyle(
                               color: Colors.white,
                               fontSize: 12,
                               fontFamily: 'Inter',
@@ -1055,14 +1381,14 @@ class _KalenderScreenState extends State<KalenderScreen> {
                 _buildMonthNavButton(
                   key: const Key('calendar-prev'),
                   icon: Icons.chevron_left_rounded,
-                  tooltip: 'Bulan sebelumnya',
+                  tooltip: context.tr('Bulan sebelumnya', 'Previous month'),
                   onTap: () => _changeMonth(-1),
                 ),
                 const SizedBox(width: 2),
                 _buildMonthNavButton(
                   key: const Key('calendar-next'),
                   icon: Icons.chevron_right_rounded,
-                  tooltip: 'Bulan berikutnya',
+                  tooltip: context.tr('Bulan berikutnya', 'Next month'),
                   onTap: () => _changeMonth(1),
                 ),
               ],
@@ -1122,10 +1448,13 @@ class _KalenderScreenState extends State<KalenderScreen> {
               runSpacing: 8,
               alignment: WrapAlignment.center,
               children: [
-                _buildLegend(_tagihanColor, 'Tagihan'),
-                _buildLegend(_maintenanceColor, 'Maintenance'),
-                _buildLegend(_keluhanColor, 'Keluhan'),
-                _buildLegend(_acaraColor, 'Acara'),
+                _buildLegend(_tagihanColor, context.tr('Tagihan', 'Bill')),
+                _buildLegend(
+                  _maintenanceColor,
+                  context.tr('Maintenance', 'Maintenance'),
+                ),
+                _buildLegend(_keluhanColor, context.tr('Keluhan', 'Complaint')),
+                _buildLegend(_acaraColor, context.tr('Acara', 'Event')),
               ],
             ),
           ],
@@ -1336,8 +1665,14 @@ class _KalenderScreenState extends State<KalenderScreen> {
     required bool isLoading,
   }) {
     final headerTitle = _filterBySelectedDate
-        ? 'Agenda ${_selectedDate.day} ${_monthNames[_selectedDate.month - 1]} ${_selectedDate.year}'
-        : 'Agenda ${_monthNames[_visibleMonth.month - 1]} ${_visibleMonth.year}';
+        ? context.tr(
+            'Agenda ${_selectedDate.day} ${_monthNames[_selectedDate.month - 1]} ${_selectedDate.year}',
+            'Agenda for ${_selectedDate.day} ${_monthNames[_selectedDate.month - 1]} ${_selectedDate.year}',
+          )
+        : context.tr(
+            'Agenda ${_monthNames[_visibleMonth.month - 1]} ${_visibleMonth.year}',
+            '${_monthNames[_visibleMonth.month - 1]} ${_visibleMonth.year} Agenda',
+          );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1410,18 +1745,21 @@ class _KalenderScreenState extends State<KalenderScreen> {
                     borderRadius: BorderRadius.circular(18),
                     border: Border.all(color: _brandOrange, width: 1.1),
                   ),
-                  child: const Row(
+                  child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
+                      const Icon(
                         Icons.view_agenda_rounded,
                         size: 14,
                         color: _brandOrangeDark,
                       ),
-                      SizedBox(width: 6),
+                      const SizedBox(width: 6),
                       Text(
-                        'Lihat Semua Bulan Ini',
-                        style: TextStyle(
+                        context.tr(
+                          'Lihat Semua Bulan Ini',
+                          'View All This Month',
+                        ),
+                        style: const TextStyle(
                           color: _brandOrangeDark,
                           fontSize: 11.5,
                           fontFamily: 'Inter',
@@ -1444,15 +1782,18 @@ class _KalenderScreenState extends State<KalenderScreen> {
               borderRadius: BorderRadius.circular(18),
               border: Border.all(color: _cardBorder),
             ),
-            child: const Center(
+            child: Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  CircularProgressIndicator(color: _brandOrange),
-                  SizedBox(height: 12),
+                  const CircularProgressIndicator(color: _brandOrange),
+                  const SizedBox(height: 12),
                   Text(
-                    'Memuat agenda kalender...',
-                    style: TextStyle(
+                    context.tr(
+                      'Memuat agenda kalender...',
+                      'Loading calendar agenda...',
+                    ),
+                    style: const TextStyle(
                       color: _mutedText,
                       fontSize: 13,
                       fontFamily: 'Inter',
@@ -1491,8 +1832,14 @@ class _KalenderScreenState extends State<KalenderScreen> {
                 const SizedBox(height: 10),
                 Text(
                   _filterBySelectedDate
-                      ? 'Tidak ada agenda pada tanggal ini'
-                      : 'Tidak ada agenda di bulan ini',
+                      ? context.tr(
+                          'Tidak ada agenda pada tanggal ini',
+                          'No events on this date',
+                        )
+                      : context.tr(
+                          'Tidak ada agenda di bulan ini',
+                          'No events this month',
+                        ),
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     color: _primaryText,
@@ -1504,8 +1851,14 @@ class _KalenderScreenState extends State<KalenderScreen> {
                 const SizedBox(height: 4),
                 Text(
                   _filterBySelectedDate
-                      ? 'Pilih tanggal bertanda titik warna atau lihat semua agenda bulan ini.'
-                      : 'Jadwal tagihan, maintenance, keluhan, dan acara kos akan muncul di sini.',
+                      ? context.tr(
+                          'Pilih tanggal bertanda titik warna atau lihat semua agenda bulan ini.',
+                          'Select a date with a colored dot or view all events this month.',
+                        )
+                      : context.tr(
+                          'Jadwal tagihan, maintenance, keluhan, dan acara kos akan muncul di sini.',
+                          'Billing, maintenance, complaint, and boarding house event schedules will appear here.',
+                        ),
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     color: _mutedText,
@@ -1535,7 +1888,10 @@ class _KalenderScreenState extends State<KalenderScreen> {
                     },
                     icon: const Icon(Icons.calendar_view_month_rounded, size: 17),
                     label: Text(
-                      'Lihat Semua Bulan Ini ($monthTotalCount)',
+                      context.tr(
+                        'Lihat Semua Bulan Ini ($monthTotalCount)',
+                        'View All This Month ($monthTotalCount)',
+                      ),
                       style: const TextStyle(
                         fontSize: 12.5,
                         fontFamily: 'Inter',
@@ -1572,9 +1928,10 @@ class _KalenderScreenState extends State<KalenderScreen> {
     final statusLabel = _formatStatusLabel(rawStatus, tipe);
 
     final kamar = item['kamar']?.toString().trim();
-    final pelapor = item['pelapor']?.toString().trim();
+    final pelapor = _resolvePelapor(context, item);
     final teknisi = item['teknisi']?.toString().trim();
-    final catatan = item['catatan']?.toString().trim();
+    final catatan = _resolveAgendaNote(context, item);
+    final judulDisplay = _resolveAgendaTitle(context, item);
     final fotoSelesai = item['foto_selesai_url']?.toString().trim();
     final fotoKeluhan = item['foto_url']?.toString().trim();
     final hasAdminPhoto = fotoSelesai != null && fotoSelesai.isNotEmpty;
@@ -1582,9 +1939,11 @@ class _KalenderScreenState extends State<KalenderScreen> {
         hasAdminPhoto || (fotoKeluhan != null && fotoKeluhan.isNotEmpty);
 
     final subtitleParts = <String>[
-      if (kamar != null && kamar.isNotEmpty && kamar != '-') 'Kamar $kamar',
+      if (kamar != null && kamar.isNotEmpty && kamar != '-')
+        '${context.tr('Kamar', 'Room')} $kamar',
       if (pelapor != null && pelapor.isNotEmpty && tipe == 'keluhan') pelapor,
-      if (teknisi != null && teknisi.isNotEmpty) 'Teknisi: $teknisi',
+      if (teknisi != null && teknisi.isNotEmpty)
+        '${context.tr('Teknisi', 'Technician')}: $teknisi',
       if (catatan != null && catatan.isNotEmpty) catatan,
     ];
     final subtitle = subtitleParts.join(' • ');
@@ -1661,7 +2020,7 @@ class _KalenderScreenState extends State<KalenderScreen> {
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            item['judul']?.toString() ?? 'Agenda',
+                            judulDisplay,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
@@ -1746,7 +2105,12 @@ class _KalenderScreenState extends State<KalenderScreen> {
                                       ),
                                       const SizedBox(width: 4),
                                       Text(
-                                        hasAdminPhoto ? 'Foto Admin' : 'Foto',
+                                        hasAdminPhoto
+                                            ? context.tr(
+                                                'Foto Admin',
+                                                'Admin Photo',
+                                              )
+                                            : context.tr('Foto', 'Photo'),
                                         style: TextStyle(
                                           color: hasAdminPhoto
                                               ? const Color(0xFF1F7A45)
@@ -1763,7 +2127,7 @@ class _KalenderScreenState extends State<KalenderScreen> {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Text(
-                                    'Detail',
+                                    context.tr('Detail', 'Details'),
                                     style: TextStyle(
                                       color: accentColor.withValues(alpha: 0.9),
                                       fontSize: 11,
@@ -1848,16 +2212,11 @@ class _KalenderScreenState extends State<KalenderScreen> {
     final DateTime tgl = event['tanggal'] as DateTime;
     final tipe = event['tipe']?.toString();
     final accentColor = _categoryColor(tipe);
-    final categoryLabel = _categoryLabel(tipe);
     final categoryIcon = _categoryIcon(tipe);
     final rawStatus = event['status']?.toString();
-    final statusLabel = _formatStatusLabel(rawStatus, tipe);
 
-    final judul = event['judul']?.toString() ?? 'Agenda';
-    final catatan = event['catatan']?.toString().trim();
     final kamar = event['kamar']?.toString().trim();
     final fasilitas = event['fasilitas']?.toString().trim();
-    final pelapor = event['pelapor']?.toString().trim();
     final teknisi = event['teknisi']?.toString().trim();
     final nominal = event['nominal']?.toString().trim();
     final fotoKeluhanUrl = event['foto_url']?.toString().trim();
@@ -1874,6 +2233,12 @@ class _KalenderScreenState extends State<KalenderScreen> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) {
+        KostaraLocaleScope.of(ctx);
+        final categoryLabel = _categoryLabel(tipe);
+        final statusLabel = _formatStatusLabel(rawStatus, tipe);
+        final judul = _resolveAgendaTitle(ctx, event);
+        final catatan = _resolveAgendaNote(ctx, event);
+        final pelapor = _resolvePelapor(ctx, event);
         final maxHeight = MediaQuery.of(ctx).size.height * 0.86;
         return Container(
           constraints: BoxConstraints(maxHeight: maxHeight),
@@ -1949,7 +2314,7 @@ class _KalenderScreenState extends State<KalenderScreen> {
                       ),
                       const Spacer(),
                       IconButton(
-                        tooltip: 'Tutup',
+                        tooltip: ctx.tr('Tutup', 'Close'),
                         icon: const Icon(
                           Icons.close_rounded,
                           color: _mutedText,
@@ -1992,8 +2357,11 @@ class _KalenderScreenState extends State<KalenderScreen> {
                               _buildDetailInfoRow(
                                 icon: Icons.calendar_today_rounded,
                                 label: tipe == 'keluhan' && isSelesai
-                                    ? 'Tanggal Selesai'
-                                    : 'Tanggal',
+                                    ? ctx.tr(
+                                        'Tanggal Selesai',
+                                        'Completed Date',
+                                      )
+                                    : ctx.tr('Tanggal', 'Date'),
                                 value: _formatLongDate(tgl),
                               ),
                               if (tipe == 'keluhan' &&
@@ -2001,7 +2369,7 @@ class _KalenderScreenState extends State<KalenderScreen> {
                                 const SizedBox(height: 10),
                                 _buildDetailInfoRow(
                                   icon: Icons.schedule_rounded,
-                                  label: 'Dilaporkan',
+                                  label: ctx.tr('Dilaporkan', 'Reported'),
                                   value: _formatDateTimeShort(dilaporkanPada),
                                 ),
                               ],
@@ -2010,7 +2378,7 @@ class _KalenderScreenState extends State<KalenderScreen> {
                                 const SizedBox(height: 10),
                                 _buildDetailInfoRow(
                                   icon: Icons.check_circle_outline_rounded,
-                                  label: 'Diselesaikan',
+                                  label: ctx.tr('Diselesaikan', 'Completed'),
                                   value: _formatDateTimeShort(diselesaikanPada),
                                 ),
                               ],
@@ -2018,7 +2386,7 @@ class _KalenderScreenState extends State<KalenderScreen> {
                                 const SizedBox(height: 10),
                                 _buildDetailInfoRow(
                                   icon: Icons.payments_rounded,
-                                  label: 'Nominal',
+                                  label: ctx.tr('Nominal', 'Amount'),
                                   value: nominal,
                                 ),
                               ],
@@ -2028,8 +2396,8 @@ class _KalenderScreenState extends State<KalenderScreen> {
                                 const SizedBox(height: 10),
                                 _buildDetailInfoRow(
                                   icon: Icons.meeting_room_rounded,
-                                  label: 'Kamar',
-                                  value: 'Kamar $kamar',
+                                  label: ctx.tr('Kamar', 'Room'),
+                                  value: '${ctx.tr('Kamar', 'Room')} $kamar',
                                 ),
                               ],
                               if (fasilitas != null &&
@@ -2038,7 +2406,7 @@ class _KalenderScreenState extends State<KalenderScreen> {
                                 const SizedBox(height: 10),
                                 _buildDetailInfoRow(
                                   icon: Icons.home_repair_service_rounded,
-                                  label: 'Fasilitas',
+                                  label: ctx.tr('Fasilitas', 'Facility'),
                                   value: fasilitas,
                                 ),
                               ],
@@ -2047,8 +2415,8 @@ class _KalenderScreenState extends State<KalenderScreen> {
                                 _buildDetailInfoRow(
                                   icon: Icons.person_rounded,
                                   label: tipe == 'pembayaran'
-                                      ? 'Penghuni'
-                                      : 'Pelapor',
+                                      ? ctx.tr('Penghuni', 'Tenant')
+                                      : ctx.tr('Pelapor', 'Reporter'),
                                   value: pelapor,
                                 ),
                               ],
@@ -2056,7 +2424,7 @@ class _KalenderScreenState extends State<KalenderScreen> {
                                 const SizedBox(height: 10),
                                 _buildDetailInfoRow(
                                   icon: Icons.engineering_rounded,
-                                  label: 'Teknisi',
+                                  label: ctx.tr('Teknisi', 'Technician'),
                                   value: teknisi,
                                 ),
                               ],
@@ -2066,9 +2434,12 @@ class _KalenderScreenState extends State<KalenderScreen> {
                         // Deskripsi / Catatan
                         if (catatan != null && catatan.isNotEmpty) ...[
                           const SizedBox(height: 16),
-                          const Text(
-                            'Deskripsi / Catatan',
-                            style: TextStyle(
+                          Text(
+                            ctx.tr(
+                              'Deskripsi / Catatan',
+                              'Description / Notes',
+                            ),
+                            style: const TextStyle(
                               color: _mutedText,
                               fontSize: 12.5,
                               fontFamily: 'Inter',
@@ -2109,18 +2480,21 @@ class _KalenderScreenState extends State<KalenderScreen> {
                               color: const Color(0xFFD9F3DF),
                               borderRadius: BorderRadius.circular(9),
                             ),
-                            child: const Row(
+                            child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(
+                                const Icon(
                                   Icons.verified_rounded,
                                   size: 16,
                                   color: Color(0xFF1F7A45),
                                 ),
-                                SizedBox(width: 6),
+                                const SizedBox(width: 6),
                                 Text(
-                                  'Bukti Penyelesaian dari Admin',
-                                  style: TextStyle(
+                                  ctx.tr(
+                                    'Bukti Penyelesaian dari Admin',
+                                    'Completion Proof from Admin',
+                                  ),
+                                  style: const TextStyle(
                                     color: Color(0xFF1F7A45),
                                     fontSize: 12,
                                     fontFamily: 'Inter',
@@ -2133,10 +2507,15 @@ class _KalenderScreenState extends State<KalenderScreen> {
                           const SizedBox(height: 8),
                           _buildZoomablePhotoCard(
                             imageUrl: fotoSelesaiUrl,
-                            title: 'Bukti Penyelesaian dari Admin',
+                            title: ctx.tr(
+                              'Bukti Penyelesaian dari Admin',
+                              'Completion Proof from Admin',
+                            ),
                             badgeColor: const Color(0xFF1F7A45),
-                            errorText:
-                                'Foto bukti penyelesaian dari admin gagal dimuat',
+                            errorText: ctx.tr(
+                              'Foto bukti penyelesaian dari admin gagal dimuat',
+                              'Failed to load completion proof photo from admin',
+                            ),
                           ),
                         ],
                         // Foto Keluhan awal dari Penghuni
@@ -2151,18 +2530,21 @@ class _KalenderScreenState extends State<KalenderScreen> {
                               color: const Color(0xFFFFF0D4),
                               borderRadius: BorderRadius.circular(9),
                             ),
-                            child: const Row(
+                            child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(
+                                const Icon(
                                   Icons.photo_camera_rounded,
                                   size: 15,
                                   color: _brandOrangeDark,
                                 ),
-                                SizedBox(width: 6),
+                                const SizedBox(width: 6),
                                 Text(
-                                  'Foto Keluhan Penghuni',
-                                  style: TextStyle(
+                                  ctx.tr(
+                                    'Foto Keluhan Penghuni',
+                                    'Tenant Complaint Photo',
+                                  ),
+                                  style: const TextStyle(
                                     color: _brandOrangeDark,
                                     fontSize: 12,
                                     fontFamily: 'Inter',
@@ -2175,9 +2557,15 @@ class _KalenderScreenState extends State<KalenderScreen> {
                           const SizedBox(height: 8),
                           _buildZoomablePhotoCard(
                             imageUrl: fotoKeluhanUrl,
-                            title: 'Foto Keluhan Penghuni',
+                            title: ctx.tr(
+                              'Foto Keluhan Penghuni',
+                              'Tenant Complaint Photo',
+                            ),
                             badgeColor: Colors.black.withValues(alpha: 0.72),
-                            errorText: 'Foto keluhan gagal dimuat',
+                            errorText: ctx.tr(
+                              'Foto keluhan gagal dimuat',
+                              'Failed to load complaint photo',
+                            ),
                           ),
                         ],
                         const SizedBox(height: 8),
@@ -2201,9 +2589,9 @@ class _KalenderScreenState extends State<KalenderScreen> {
                         ),
                       ),
                       onPressed: () => Navigator.of(ctx).pop(),
-                      child: const Text(
-                        'Tutup',
-                        style: TextStyle(
+                      child: Text(
+                        ctx.tr('Tutup', 'Close'),
+                        style: const TextStyle(
                           fontSize: 14,
                           fontFamily: 'Inter',
                           fontWeight: FontWeight.w700,
@@ -2335,18 +2723,18 @@ class _KalenderScreenState extends State<KalenderScreen> {
                     color: badgeColor,
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Row(
+                  child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
+                      const Icon(
                         Icons.zoom_in_rounded,
                         color: Colors.white,
                         size: 15,
                       ),
-                      SizedBox(width: 4),
+                      const SizedBox(width: 4),
                       Text(
-                        'Ketuk untuk Perbesar',
-                        style: TextStyle(
+                        context.tr('Ketuk untuk Perbesar', 'Tap to Zoom'),
+                        style: const TextStyle(
                           color: Colors.white,
                           fontSize: 11,
                           fontFamily: 'Inter',
@@ -2395,7 +2783,7 @@ class _KalenderScreenState extends State<KalenderScreen> {
                       ),
                     ),
                     IconButton(
-                      tooltip: 'Tutup',
+                      tooltip: ctx.tr('Tutup', 'Close'),
                       onPressed: () => Navigator.of(ctx).pop(),
                       icon: const Icon(
                         Icons.close_rounded,
@@ -2412,11 +2800,14 @@ class _KalenderScreenState extends State<KalenderScreen> {
                   child: Image.network(
                     imageUrl,
                     fit: BoxFit.contain,
-                    errorBuilder: (_, _, _) => const Padding(
-                      padding: EdgeInsets.all(32),
+                    errorBuilder: (errCtx, _, _) => Padding(
+                      padding: const EdgeInsets.all(32),
                       child: Text(
-                        'Foto tidak dapat dimuat',
-                        style: TextStyle(color: Colors.white70),
+                        errCtx.tr(
+                          'Foto tidak dapat dimuat',
+                          'Photo could not be loaded',
+                        ),
+                        style: const TextStyle(color: Colors.white70),
                       ),
                     ),
                   ),
@@ -2492,6 +2883,7 @@ class _KalenderScreenState extends State<KalenderScreen> {
       builder: (dialogContext) {
         return StatefulBuilder(
           builder: (ctx, setStateDialog) {
+            KostaraLocaleScope.of(ctx);
             final rangeEndYear = rangeStartYear + 11;
             final switchDuration = KostaraMotion.resolveDuration(
               ctx,
@@ -2522,8 +2914,11 @@ class _KalenderScreenState extends State<KalenderScreen> {
                           buildPickerArrow(
                             icon: Icons.chevron_left_rounded,
                             tooltip: selectingYear
-                                ? '12 tahun sebelumnya'
-                                : 'Tahun sebelumnya',
+                                ? ctx.tr(
+                                    '12 tahun sebelumnya',
+                                    'Previous 12 years',
+                                  )
+                                : ctx.tr('Tahun sebelumnya', 'Previous year'),
                             onTap: () {
                               setStateDialog(() {
                                 if (selectingYear) {
@@ -2577,8 +2972,8 @@ class _KalenderScreenState extends State<KalenderScreen> {
                           buildPickerArrow(
                             icon: Icons.chevron_right_rounded,
                             tooltip: selectingYear
-                                ? '12 tahun berikutnya'
-                                : 'Tahun berikutnya',
+                                ? ctx.tr('12 tahun berikutnya', 'Next 12 years')
+                                : ctx.tr('Tahun berikutnya', 'Next year'),
                             onTap: () {
                               setStateDialog(() {
                                 if (selectingYear) {

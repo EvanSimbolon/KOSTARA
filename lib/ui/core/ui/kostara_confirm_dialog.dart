@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:kostara/config/app_locale.dart';
 import 'package:kostara/ui/core/motion/kostara_motion.dart';
 
 /// Nada semantik dialog konfirmasi KOSTARA.
@@ -19,7 +20,7 @@ Future<bool?> showKostaraConfirmDialog({
   required String title,
   required String message,
   required String confirmLabel,
-  String cancelLabel = 'Batal',
+  String? cancelLabel,
   KostaraDialogTone tone = KostaraDialogTone.destructive,
   IconData? icon,
   bool barrierDismissible = true,
@@ -28,11 +29,12 @@ Future<bool?> showKostaraConfirmDialog({
     context,
     KostaraMotion.navDuration,
   );
+  final barrierLabelText = cancelLabel ?? kostaraTr('Batal', 'Cancel');
 
   return showGeneralDialog<bool>(
     context: context,
     barrierDismissible: barrierDismissible,
-    barrierLabel: cancelLabel,
+    barrierLabel: barrierLabelText,
     barrierColor: Colors.black.withValues(alpha: 0.45),
     transitionDuration: duration,
     pageBuilder: (dialogContext, _, _) => _KostaraConfirmDialogView(
@@ -76,7 +78,7 @@ class _KostaraConfirmDialogView extends StatelessWidget {
   final String title;
   final String message;
   final String confirmLabel;
-  final String cancelLabel;
+  final String? cancelLabel;
   final KostaraDialogTone tone;
   final IconData? icon;
 
@@ -107,11 +109,13 @@ class _KostaraConfirmDialogView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final defaultCancelLabel = context.tr('Batal', 'Cancel');
+    final resolvedCancelLabel = cancelLabel ?? defaultCancelLabel;
     final scaledFontSize = MediaQuery.textScalerOf(context).scale(14);
     final shouldStack =
         scaledFontSize > 17.5 ||
         confirmLabel.length > 14 ||
-        cancelLabel.length > 14;
+        resolvedCancelLabel.length > 14;
 
     final cancelButton = KostaraPressable(
       pressedScale: 0.97,
@@ -129,7 +133,7 @@ class _KostaraConfirmDialogView extends StatelessWidget {
             ),
           ),
           child: Text(
-            cancelLabel,
+            resolvedCancelLabel,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(

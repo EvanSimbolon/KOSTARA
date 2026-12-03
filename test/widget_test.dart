@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:kostara/config/app.dart';
 import 'package:kostara/config/app_locale.dart';
+import 'package:kostara/data/services/maintenance_service.dart';
 import 'package:kostara/data/services/notification_service.dart';
 import 'package:kostara/data/services/token_session_service.dart';
 import 'package:kostara/domain/models/riwayat_pembayaran.dart';
@@ -511,6 +512,125 @@ void main() {
 
       expect(find.text('Lupa Kata Sandi'), findsNothing);
       expect(tester.takeException(), isNull);
+    },
+  );
+
+  test(
+    'deduplicateKeluhanMaintenanceAgenda menggabungkan maintenance turunan keluhan dan menjaga maintenance mandiri',
+    () {
+      final jenis = MaintenanceService.buildJenisPerawatanDariKeluhan(
+        judul: 'Keran Bocor',
+        fasilitas: 'Keran Air',
+      );
+      final catatan = MaintenanceService.buildCatatanDariKeluhan(
+        pelapor: 'Budi',
+        deskripsi: 'Air menetes terus di kamar mandi',
+      );
+      expect(jenis, 'Keran Bocor (Keran Air)');
+      expect(MaintenanceService.isCatatanDariKeluhan(catatan), isTrue);
+      expect(MaintenanceService.isCatatanDariKeluhan('Servis AC rutin'), isFalse);
+
+      final combined = <Map<String, dynamic>>[
+        {
+          'id': 'm-mirror',
+          'tanggal': DateTime(2026, 12, 2),
+          'judul': '$jenis • Kamar A01',
+          'jenis_perawatan': jenis,
+          'catatan': catatan,
+          'teknisi': 'Pak Joko',
+          'kamar': 'A01',
+          'status': 'Proses',
+          'foto_selesai_url': null,
+          'tipe': 'maintenance',
+        },
+        {
+          'id': 'm-manual',
+          'tanggal': DateTime(2026, 12, 3),
+          'judul': 'Servis AC Berkala • Kamar A01',
+          'jenis_perawatan': 'Servis AC Berkala',
+          'catatan': 'Pembersihan filter AC rutin',
+          'teknisi': 'Mas Dedi',
+          'kamar': 'A01',
+          'status': 'Terjadwal',
+          'tipe': 'maintenance',
+        },
+        {
+          'id': 'k-1',
+          'tanggal': DateTime(2026, 12, 3),
+          'judul': 'Keran Bocor',
+          'catatan': 'Air menetes terus di kamar mandi',
+          'status': 'selesai',
+          'pelapor': 'Budi',
+          'kamar': 'A01',
+          'fasilitas': 'Keran Air',
+          'foto_selesai_url': 'https://example.com/selesai.jpg',
+          'tipe': 'keluhan',
+        },
+        {
+          'id': 'm-other-reporter',
+          'tanggal': DateTime(2026, 12, 3),
+          'judul': '$jenis • Kamar A01',
+          'jenis_perawatan': jenis,
+          'catatan': 'Dari keluhan Andi: Pipa bawah wastafel retak',
+          'kamar': 'A01',
+          'status': 'Proses',
+          'tipe': 'maintenance',
+        },
+      ];
+
+      final result = deduplicateKeluhanMaintenanceAgenda(combined);
+
+      // m-mirror terhapus karena sudah digabung ke k-1; m-manual & m-other-reporter tetap ada
+      expect(result.length, 3);
+      expect(result.any((e) => e['id'] == 'm-mirror'), isFalse);
+      expect(result.any((e) => e['id'] == 'm-manual'), isTrue);
+      expect(result.any((e) => e['id'] == 'm-other-reporter'), isTrue);
+
+      final mergedKeluhan = result.firstWhere((e) => e['id'] == 'k-1');
+      expect(mergedKeluhan['status'], 'selesai');
+      expect(mergedKeluhan['teknisi'], 'Pak Joko');
+      expect(
+        mergedKeluhan['foto_selesai_url'],
+        'https://example.com/selesai.jpg',
+      );
+    },
+  );
+
+  testWidgets(
+    'KostaraLocaleScope menyiarkan perubahan bahasa ke layar di luar Profil secara langsung',
+    (WidgetTester tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final locale = KostaraLocaleService.instance;
+      locale.resetForTest();
+      addTearDown(locale.resetForTest);
+
+      // 1. LandingScreen & LoginScreen via KostaraApp
+      await tester.pumpWidget(const KostaraApp());
+      await tester.pumpAndSettle();
+      expect(find.text('Selamat datang di KOSTARA'), findsOneWidget);
+
+      await locale.setLanguage(KostaraLanguage.en);
+      await tester.pumpAndSettle();
+      expect(find.text('Welcome to KOSTARA'), findsOneWidget);
+
+      await tester.tap(find.text('Admin'));
+      await tester.pumpAndSettle();
+      expect(find.text('Sign in to owner account'), findsOneWidget);
+      expect(find.text('Password'), findsOneWidget);
+
+      // 2. KalenderScreen langsung berubah saat bahasa diganti bolak-balik
+      await tester.pumpWidget(
+        KostaraLocaleScope(
+          notifier: locale,
+          child: const MaterialApp(home: KalenderScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Today'), findsOneWidget);
+
+      await locale.setLanguage(KostaraLanguage.id);
+      await tester.pumpAndSettle();
+      expect(find.text('Hari Ini'), findsOneWidget);
     },
   );
 }

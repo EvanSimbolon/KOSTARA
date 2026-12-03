@@ -77,7 +77,7 @@ class _UbahProfilPageState extends State<UbahProfilPage> {
 
   @override
   Widget build(BuildContext context) {
-    final tr = _locale.tr;
+    final tr = context.tr;
     return Scaffold(
       backgroundColor: _background,
       body: Center(
@@ -189,7 +189,7 @@ class _UbahProfilPageState extends State<UbahProfilPage> {
                             controller: _nameController,
                             validator: (value) {
                               if (value == null || value.trim().isEmpty) {
-                                return tr(
+                                return kostaraTr(
                                   'Nama tidak boleh kosong',
                                   'Name cannot be empty',
                                 );
@@ -207,7 +207,10 @@ class _UbahProfilPageState extends State<UbahProfilPage> {
                             validator: (value) {
                               final email = value?.trim() ?? '';
                               if (email.isEmpty || !email.contains('@')) {
-                                return tr('Email tidak valid', 'Invalid email');
+                                return kostaraTr(
+                                  'Email tidak valid',
+                                  'Invalid email',
+                                );
                               }
                               return null;
                             },
@@ -223,7 +226,7 @@ class _UbahProfilPageState extends State<UbahProfilPage> {
                             keyboardType: TextInputType.phone,
                             validator: (value) {
                               if (value == null || value.trim().isEmpty) {
-                                return tr(
+                                return kostaraTr(
                                   'No. telepon tidak boleh kosong',
                                   'Phone number cannot be empty',
                                 );
@@ -367,7 +370,11 @@ class _UbahProfilPageState extends State<UbahProfilPage> {
         fotoUrl = await _viewModel.unggahFoto(_foto!);
         if (fotoUrl == null) {
           throw StateError(
-            _viewModel.errorMessage ?? 'Gagal mengunggah foto profil.',
+            _viewModel.errorMessage ??
+                kostaraTr(
+                  'Gagal mengunggah foto profil.',
+                  'Failed to upload profile photo.',
+                ),
           );
         }
       }
@@ -382,17 +389,34 @@ class _UbahProfilPageState extends State<UbahProfilPage> {
 
       if (!mounted) return;
       if (!berhasil) {
-        throw StateError(_viewModel.errorMessage ?? 'Gagal menyimpan profil.');
+        throw StateError(
+          _viewModel.errorMessage ??
+              kostaraTr('Gagal menyimpan profil.', 'Failed to save profile.'),
+        );
       }
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Profil berhasil diperbarui')),
+        SnackBar(
+          content: Text(
+            kostaraTr(
+              'Profil berhasil diperbarui',
+              'Profile updated successfully',
+            ),
+          ),
+        ),
       );
       Navigator.of(context).maybePop();
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Gagal memperbarui profil: $error')),
+        SnackBar(
+          content: Text(
+            kostaraTr(
+              'Gagal memperbarui profil: $error',
+              'Failed to update profile: $error',
+            ),
+          ),
+        ),
       );
     } finally {
       if (mounted) setState(() => _loading = false);

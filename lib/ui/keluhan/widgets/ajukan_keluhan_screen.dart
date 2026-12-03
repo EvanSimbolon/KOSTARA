@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:kostara/config/app_locale.dart';
 import 'package:kostara/ui/core/motion/kostara_motion.dart';
 import 'package:kostara/ui/core/themes/app_colors.dart';
 import 'package:kostara/ui/core/ui/common_widgets.dart';
@@ -46,7 +47,7 @@ class _AjukanKeluhanScreenState extends State<AjukanKeluhanScreen> {
       setState(() {
         _items = [];
         _isLoading = false;
-        _errorMessage = 'Kamu belum login';
+        _errorMessage = kostaraTr('Kamu belum login', 'You are not logged in');
       });
       return;
     }
@@ -98,9 +99,14 @@ class _AjukanKeluhanScreenState extends State<AjukanKeluhanScreen> {
             row['fasilitas_nama']?.toString() ??
             '-';
 
+        final rawJudul = row['judul']?.toString().trim();
+
         parsed.add({
           'id': row['id']?.toString() ?? '',
-          'judul': row['judul']?.toString() ?? 'Keluhan',
+          'judul': (rawJudul != null && rawJudul.isNotEmpty)
+              ? rawJudul
+              : 'Keluhan',
+          'has_custom_judul': rawJudul != null && rawJudul.isNotEmpty,
           'deskripsi': row['deskripsi']?.toString() ?? '-',
           'status': (row['status']?.toString() ?? 'dilaporkan').toLowerCase(),
           'fasilitas': fasilitasNama,
@@ -120,7 +126,10 @@ class _AjukanKeluhanScreenState extends State<AjukanKeluhanScreen> {
       if (!mounted) return;
       setState(() {
         _isLoading = false;
-        _errorMessage = 'Gagal memuat riwayat keluhan: $e';
+        _errorMessage = kostaraTr(
+          'Gagal memuat riwayat keluhan: $e',
+          'Failed to load complaint history: $e',
+        );
       });
     }
   }
@@ -144,12 +153,21 @@ class _AjukanKeluhanScreenState extends State<AjukanKeluhanScreen> {
     return s == 'selesai' || s == 'ditolak';
   }
 
+  String _labelFilter(BuildContext context, String filter) {
+    return switch (filter) {
+      'Semua' => context.tr('Semua', 'All'),
+      'Diproses' => context.tr('Diproses', 'In Progress'),
+      'Selesai' => context.tr('Selesai', 'Completed'),
+      _ => filter,
+    };
+  }
+
   String _labelStatus(String status) {
     return switch (status.toLowerCase()) {
-      'dilaporkan' => 'Dilaporkan',
-      'diproses' => 'Diproses',
-      'selesai' => 'Selesai',
-      'ditolak' => 'Ditolak',
+      'dilaporkan' => kostaraTr('Dilaporkan', 'Reported'),
+      'diproses' => kostaraTr('Diproses', 'In Progress'),
+      'selesai' => kostaraTr('Selesai', 'Completed'),
+      'ditolak' => kostaraTr('Ditolak', 'Rejected'),
       _ => status,
     };
   }
@@ -177,20 +195,35 @@ class _AjukanKeluhanScreenState extends State<AjukanKeluhanScreen> {
   String _formatTanggal(String iso) {
     final dt = DateTime.tryParse(iso)?.toLocal();
     if (dt == null) return '-';
-    const bulan = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'Mei',
-      'Jun',
-      'Jul',
-      'Agu',
-      'Sep',
-      'Okt',
-      'Nov',
-      'Des',
-    ];
+    final bulan = KostaraLocaleService.instance.isEnglish
+        ? const [
+            'Jan',
+            'Feb',
+            'Mar',
+            'Apr',
+            'May',
+            'Jun',
+            'Jul',
+            'Aug',
+            'Sep',
+            'Oct',
+            'Nov',
+            'Dec',
+          ]
+        : const [
+            'Jan',
+            'Feb',
+            'Mar',
+            'Apr',
+            'Mei',
+            'Jun',
+            'Jul',
+            'Agu',
+            'Sep',
+            'Okt',
+            'Nov',
+            'Des',
+          ];
     return '${dt.day} ${bulan[dt.month - 1]} ${dt.year}';
   }
 
@@ -228,7 +261,20 @@ class _AjukanKeluhanScreenState extends State<AjukanKeluhanScreen> {
                       child: InteractiveViewer(
                         minScale: 0.5,
                         maxScale: 4.0,
-                        child: Image.network(imageUrl, fit: BoxFit.contain),
+                        child: Image.network(
+                          imageUrl,
+                          fit: BoxFit.contain,
+                          errorBuilder: (errCtx, _, _) => Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Text(
+                              errCtx.tr(
+                                'Foto gagal dimuat',
+                                'Failed to load photo',
+                              ),
+                              style: const TextStyle(color: Colors.white70),
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                   ],
@@ -236,6 +282,7 @@ class _AjukanKeluhanScreenState extends State<AjukanKeluhanScreen> {
               ),
             ),
             IconButton(
+              tooltip: ctx.tr('Tutup', 'Close'),
               onPressed: () => Navigator.of(ctx).pop(),
               icon: const Icon(Icons.close, color: Colors.white, size: 28),
             ),
@@ -267,10 +314,15 @@ class _AjukanKeluhanScreenState extends State<AjukanKeluhanScreen> {
       children: [
         Row(
           children: [
-            Expanded(child: PageHeader('Keluhan', onBack: widget.onBack)),
+            Expanded(
+              child: PageHeader(
+                context.tr('Keluhan', 'Complaints'),
+                onBack: widget.onBack,
+              ),
+            ),
             IconButton(
               onPressed: _muatRiwayatKeluhan,
-              tooltip: 'Muat ulang',
+              tooltip: context.tr('Muat ulang', 'Refresh'),
               icon: const Icon(Icons.refresh_rounded, color: Color(0xFF4A3427)),
             ),
             const SizedBox(width: 8),
@@ -284,7 +336,7 @@ class _AjukanKeluhanScreenState extends State<AjukanKeluhanScreen> {
               onPressed: _bukaFormAjukanKeluhan,
               icon: const Icon(Icons.add_circle_outline_rounded, size: 20),
               label: Text(
-                'Ajukan Keluhan',
+                context.tr('Ajukan Keluhan', 'Submit Complaint'),
                 style: GoogleFonts.inter(
                   fontSize: 14,
                   fontWeight: FontWeight.bold,
@@ -338,7 +390,7 @@ class _AjukanKeluhanScreenState extends State<AjukanKeluhanScreen> {
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(
-                        '$filter ($count)',
+                        '${_labelFilter(context, filter)} ($count)',
                         style: GoogleFonts.inter(
                           color: selected
                               ? Colors.white
@@ -392,8 +444,14 @@ class _AjukanKeluhanScreenState extends State<AjukanKeluhanScreen> {
                             const SizedBox(height: 12),
                             Text(
                               _items.isEmpty
-                                  ? 'Belum ada riwayat keluhan'
-                                  : 'Tidak ada keluhan pada kategori ini',
+                                  ? context.tr(
+                                      'Belum ada riwayat keluhan',
+                                      'No complaint history yet',
+                                    )
+                                  : context.tr(
+                                      'Tidak ada keluhan pada kategori ini',
+                                      'No complaints in this category',
+                                    ),
                               textAlign: TextAlign.center,
                               style: GoogleFonts.inter(
                                 fontSize: 14,
@@ -403,7 +461,10 @@ class _AjukanKeluhanScreenState extends State<AjukanKeluhanScreen> {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              'Tekan tombol "Ajukan Keluhan" di atas untuk melaporkan kerusakan atau kendala kamar.',
+                              context.tr(
+                                'Tekan tombol "Ajukan Keluhan" di atas untuk melaporkan kerusakan atau kendala kamar.',
+                                'Tap the "Submit Complaint" button above to report damage or room issues.',
+                              ),
                               textAlign: TextAlign.center,
                               style: GoogleFonts.inter(
                                 fontSize: 12,
@@ -418,7 +479,10 @@ class _AjukanKeluhanScreenState extends State<AjukanKeluhanScreen> {
                           children: [
                             if (showAktif && aktifList.isNotEmpty) ...[
                               _buildSectionTitle(
-                                title: 'Keluhan Aktif',
+                                title: context.tr(
+                                  'Keluhan Aktif',
+                                  'Active Complaints',
+                                ),
                                 count: aktifList.length,
                                 icon: Icons.pending_actions_rounded,
                                 color: const Color(0xFFE69500),
@@ -433,7 +497,10 @@ class _AjukanKeluhanScreenState extends State<AjukanKeluhanScreen> {
                               if (showAktif && aktifList.isNotEmpty)
                                 const SizedBox(height: 6),
                               _buildSectionTitle(
-                                title: 'Riwayat Keluhan Selesai',
+                                title: context.tr(
+                                  'Riwayat Keluhan Selesai',
+                                  'Completed Complaint History',
+                                ),
                                 count: selesaiList.length,
                                 icon: Icons.task_alt_rounded,
                                 color: const Color(0xFF2E8B57),
@@ -528,13 +595,16 @@ class _AjukanKeluhanScreenState extends State<AjukanKeluhanScreen> {
                   height: 118,
                   width: double.infinity,
                   fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => Container(
+                  errorBuilder: (ctx, _, _) => Container(
                     height: 84,
                     color: const Color(0xFFF3E7CF),
                     alignment: Alignment.center,
-                    child: const Text(
-                      'Foto gagal dimuat',
-                      style: TextStyle(fontSize: 11, color: Colors.black54),
+                    child: Text(
+                      ctx.tr('Foto gagal dimuat', 'Failed to load photo'),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: Colors.black54,
+                      ),
                     ),
                   ),
                 ),
@@ -582,6 +652,9 @@ class _AjukanKeluhanScreenState extends State<AjukanKeluhanScreen> {
 
   Widget _buildHistoryCard(Map<String, dynamic> item) {
     final itemId = item['id']?.toString() ?? item['judul'].toString();
+    final judulDisplay = item['has_custom_judul'] == false
+        ? context.tr('Keluhan', 'Complaint')
+        : (item['judul'] as String);
     final status = item['status'] as String;
     final fotoUrl = (item['foto_url'] as String?)?.trim() ?? '';
     final fotoSelesaiUrl = (item['foto_selesai_url'] as String?)?.trim() ?? '';
@@ -593,7 +666,10 @@ class _AjukanKeluhanScreenState extends State<AjukanKeluhanScreen> {
         (fotoUrl.isNotEmpty ? 1 : 0) + (showAdminPhoto ? 1 : 0);
     final tanggalBaris = (status == 'selesai' && diselesaikanPada.isNotEmpty)
         ? '${_formatTanggal(dilaporkanPada)} – ${_formatTanggal(diselesaikanPada)}'
-        : 'Dilaporkan ${_formatTanggal(dilaporkanPada)}';
+        : context.tr(
+            'Dilaporkan ${_formatTanggal(dilaporkanPada)}',
+            'Reported ${_formatTanggal(dilaporkanPada)}',
+          );
 
     final toggleDuration = KostaraMotion.resolveDuration(
       context,
@@ -626,7 +702,7 @@ class _AjukanKeluhanScreenState extends State<AjukanKeluhanScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      item['judul'] as String,
+                      judulDisplay,
                       style: GoogleFonts.inter(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
@@ -756,10 +832,16 @@ class _AjukanKeluhanScreenState extends State<AjukanKeluhanScreen> {
                 Flexible(
                   child: Text(
                     showAdminPhoto
-                        ? 'Bukti selesai admin tersedia'
+                        ? context.tr(
+                            'Bukti selesai admin tersedia',
+                            'Admin completion proof available',
+                          )
                         : jumlahFoto > 0
-                            ? '+$jumlahFoto foto dilampirkan'
-                            : 'Tanpa lampiran foto',
+                        ? context.tr(
+                            '+$jumlahFoto foto dilampirkan',
+                            '+$jumlahFoto ${jumlahFoto == 1 ? 'photo' : 'photos'} attached',
+                          )
+                        : context.tr('Tanpa lampiran foto', 'No photo attached'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.inter(
@@ -801,8 +883,11 @@ class _AjukanKeluhanScreenState extends State<AjukanKeluhanScreen> {
                       if (fotoUrl.isNotEmpty)
                         _buildPhotoThumb(
                           imageUrl: fotoUrl,
-                          label: 'Foto Keluhan',
-                          zoomTitle: 'Foto Keluhan Anda',
+                          label: context.tr('Foto Keluhan', 'Complaint Photo'),
+                          zoomTitle: context.tr(
+                            'Foto Keluhan Anda',
+                            'Your Complaint Photo',
+                          ),
                           badgeColor: const Color(0xFF4A3427),
                         ),
                       if (fotoUrl.isNotEmpty && showAdminPhoto)
@@ -810,8 +895,11 @@ class _AjukanKeluhanScreenState extends State<AjukanKeluhanScreen> {
                       if (showAdminPhoto)
                         _buildPhotoThumb(
                           imageUrl: fotoSelesaiUrl,
-                          label: 'Bukti Admin',
-                          zoomTitle: 'Bukti Penyelesaian dari Admin',
+                          label: context.tr('Bukti Admin', 'Admin Proof'),
+                          zoomTitle: context.tr(
+                            'Bukti Penyelesaian dari Admin',
+                            'Completion Proof from Admin',
+                          ),
                           badgeColor: const Color(0xFF2E8B57),
                         ),
                     ],
@@ -826,7 +914,7 @@ class _AjukanKeluhanScreenState extends State<AjukanKeluhanScreen> {
             children: [
               Expanded(
                 child: Text(
-                  'Fasilitas: ${item['fasilitas']}',
+                  '${context.tr('Fasilitas', 'Facility')}: ${item['fasilitas']}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.inter(
@@ -941,12 +1029,23 @@ class _FormAjukanKeluhanPageState extends State<FormAjukanKeluhanPage> {
     }
   }
 
+  String _labelKategori(BuildContext context, String value) {
+    return switch (value) {
+      'Fasilitas Kamar' => context.tr('Fasilitas Kamar', 'Room Facilities'),
+      'Kebersihan' => context.tr('Kebersihan', 'Cleanliness'),
+      'Listrik & Air' => context.tr('Listrik & Air', 'Electricity & Water'),
+      'Keamanan' => context.tr('Keamanan', 'Security'),
+      'Lainnya' => context.tr('Lainnya', 'Others'),
+      _ => value,
+    };
+  }
+
   String _namaFasilitas(Map<String, dynamic> item) {
     final jenis = item['jenis_fasilitas'];
     if (jenis is Map && jenis['nama_fasilitas'] != null) {
       return jenis['nama_fasilitas'].toString();
     }
-    return 'Fasilitas kamar';
+    return kostaraTr('Fasilitas kamar', 'Room facility');
   }
 
   String? _fasilitasIdUntukNama(String nama) {
@@ -993,9 +1092,13 @@ class _FormAjukanKeluhanPageState extends State<FormAjukanKeluhanPage> {
       });
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Gagal memilih foto: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            kostaraTr('Gagal memilih foto: $e', 'Failed to pick photo: $e'),
+          ),
+        ),
+      );
     }
   }
 
@@ -1014,7 +1117,7 @@ class _FormAjukanKeluhanPageState extends State<FormAjukanKeluhanPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Pilih Sumber Foto',
+                ctx.tr('Pilih Sumber Foto', 'Choose Photo Source'),
                 style: GoogleFonts.inter(
                   fontSize: 15,
                   fontWeight: FontWeight.bold,
@@ -1028,7 +1131,7 @@ class _FormAjukanKeluhanPageState extends State<FormAjukanKeluhanPage> {
                   Icons.camera_alt_outlined,
                   color: Color(0xFF854836),
                 ),
-                title: const Text('Ambil dari Kamera'),
+                title: Text(ctx.tr('Ambil dari Kamera', 'Take from Camera')),
                 onTap: () {
                   Navigator.pop(ctx);
                   _pilihFotoDari(ImageSource.camera);
@@ -1040,7 +1143,7 @@ class _FormAjukanKeluhanPageState extends State<FormAjukanKeluhanPage> {
                   Icons.photo_library_outlined,
                   color: Color(0xFF854836),
                 ),
-                title: const Text('Pilih dari Galeri'),
+                title: Text(ctx.tr('Pilih dari Galeri', 'Choose from Gallery')),
                 onTap: () {
                   Navigator.pop(ctx);
                   _pilihFotoDari(ImageSource.gallery);
@@ -1059,8 +1162,13 @@ class _FormAjukanKeluhanPageState extends State<FormAjukanKeluhanPage> {
         fasilitasNama.isEmpty ||
         deskripsiCtrl.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Kategori, fasilitas, dan deskripsi wajib diisi'),
+        SnackBar(
+          content: Text(
+            kostaraTr(
+              'Kategori, fasilitas, dan deskripsi wajib diisi',
+              'Category, facility, and description are required',
+            ),
+          ),
         ),
       );
       return;
@@ -1069,9 +1177,11 @@ class _FormAjukanKeluhanPageState extends State<FormAjukanKeluhanPage> {
     final client = Supabase.instance.client;
     final user = client.auth.currentUser;
     if (user == null) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Kamu belum login')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(kostaraTr('Kamu belum login', 'You are not logged in')),
+        ),
+      );
       return;
     }
 
@@ -1116,16 +1226,27 @@ class _FormAjukanKeluhanPageState extends State<FormAjukanKeluhanPage> {
       }
 
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Keluhan berhasil dikirim')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            kostaraTr(
+              'Keluhan berhasil dikirim',
+              'Complaint submitted successfully',
+            ),
+          ),
+        ),
+      );
       Navigator.of(context).pop(true);
     } catch (e) {
       if (!mounted) return;
       final pesan = e is PostgrestException ? e.message : e.toString();
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Gagal mengirim: $pesan')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            kostaraTr('Gagal mengirim: $pesan', 'Failed to submit: $pesan'),
+          ),
+        ),
+      );
     } finally {
       if (mounted) setState(() => loading = false);
     }
@@ -1140,12 +1261,15 @@ class _FormAjukanKeluhanPageState extends State<FormAjukanKeluhanPage> {
           child: Column(
             children: [
               PageHeader(
-                'Ajukan Keluhan',
+                context.tr('Ajukan Keluhan', 'Submit Complaint'),
                 onBack: () => Navigator.of(context).maybePop(),
               ),
               SectionCard(
                 children: [
-                  const Text('Kategori Keluhan', style: labelStyle),
+                  Text(
+                    context.tr('Kategori Keluhan', 'Complaint Category'),
+                    style: labelStyle,
+                  ),
                   const SizedBox(height: 6),
                   Container(
                     decoration: BoxDecoration(
@@ -1174,20 +1298,29 @@ class _FormAjukanKeluhanPageState extends State<FormAjukanKeluhanPage> {
                       icon: const Icon(Icons.keyboard_arrow_down),
                       items: kategoriList
                           .map(
-                            (e) => DropdownMenuItem(value: e, child: Text(e)),
+                            (e) => DropdownMenuItem(
+                              value: e,
+                              child: Text(_labelKategori(context, e)),
+                            ),
                           )
                           .toList(),
                       onChanged: (v) => setState(() => kategori = v),
                     ),
                   ),
                   const SizedBox(height: 12),
-                  const Text('Fasilitas Terkait', style: labelStyle),
+                  Text(
+                    context.tr('Fasilitas Terkait', 'Related Facility'),
+                    style: labelStyle,
+                  ),
                   const SizedBox(height: 6),
                   TextField(
                     controller: fasilitasCtrl,
                     style: const TextStyle(fontSize: 12),
                     decoration: fieldDecoration(
-                      hint: 'Contoh: AC kamar, kran bocor, lampu mati',
+                      hint: context.tr(
+                        'Contoh: AC kamar, kran bocor, lampu mati',
+                        'Example: Room AC, leaking faucet, broken light',
+                      ),
                     ).copyWith(fillColor: const Color(0xFFFFF4DF)),
                   ),
                   if (memuatFasilitas)
@@ -1196,24 +1329,30 @@ class _FormAjukanKeluhanPageState extends State<FormAjukanKeluhanPage> {
                       child: LinearProgressIndicator(),
                     )
                   else if (fasilitasList.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.only(top: 6),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
                       child: Text(
-                        'Belum ada fasilitas terdaftar. Tuliskan fasilitas secara manual.',
-                        style: TextStyle(fontSize: 10),
+                        context.tr(
+                          'Belum ada fasilitas terdaftar. Tuliskan fasilitas secara manual.',
+                          'No registered facilities yet. Enter the facility manually.',
+                        ),
+                        style: const TextStyle(fontSize: 10),
                       ),
                     )
                   else
                     Padding(
                       padding: const EdgeInsets.only(top: 6),
                       child: Text(
-                        'Fasilitas terdaftar: '
+                        '${context.tr('Fasilitas terdaftar', 'Registered facilities')}: '
                         '${fasilitasList.map(_namaFasilitas).join(', ')}',
                         style: const TextStyle(fontSize: 10),
                       ),
                     ),
                   const SizedBox(height: 12),
-                  const Text('Deskripsi', style: labelStyle),
+                  Text(
+                    context.tr('Deskripsi', 'Description'),
+                    style: labelStyle,
+                  ),
                   const SizedBox(height: 6),
                   TextField(
                     controller: deskripsiCtrl,
@@ -1223,7 +1362,10 @@ class _FormAjukanKeluhanPageState extends State<FormAjukanKeluhanPage> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  const Text('Foto (Opsional)', style: labelStyle),
+                  Text(
+                    context.tr('Foto (Opsional)', 'Photo (Optional)'),
+                    style: labelStyle,
+                  ),
                   const SizedBox(height: 6),
                   GestureDetector(
                     onTap: loading ? null : _tampilkanPilihanSumberFoto,
@@ -1271,21 +1413,27 @@ class _FormAjukanKeluhanPageState extends State<FormAjukanKeluhanPage> {
                                 ),
                               ],
                             )
-                          : const Column(
+                          : Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Icon(Icons.camera_alt, size: 36),
-                                SizedBox(height: 8),
+                                const Icon(Icons.camera_alt, size: 36),
+                                const SizedBox(height: 8),
                                 Text(
-                                  'Pilih Foto Keluhan',
-                                  style: TextStyle(
+                                  context.tr(
+                                    'Pilih Foto Keluhan',
+                                    'Choose Complaint Photo',
+                                  ),
+                                  style: const TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
                                 Text(
-                                  'ambil dari kamera atau unggah dari galeri',
-                                  style: TextStyle(fontSize: 11),
+                                  context.tr(
+                                    'ambil dari kamera atau unggah dari galeri',
+                                    'take from camera or upload from gallery',
+                                  ),
+                                  style: const TextStyle(fontSize: 11),
                                 ),
                               ],
                             ),
@@ -1296,7 +1444,9 @@ class _FormAjukanKeluhanPageState extends State<FormAjukanKeluhanPage> {
               ActionButtons(
                 onCancel: () => Navigator.of(context).maybePop(),
                 onSubmit: loading ? () {} : kirimKeluhan,
-                submitLabel: loading ? 'Mengirim...' : 'Kirim',
+                submitLabel: loading
+                    ? context.tr('Mengirim...', 'Submitting...')
+                    : context.tr('Kirim', 'Submit'),
               ),
             ],
           ),

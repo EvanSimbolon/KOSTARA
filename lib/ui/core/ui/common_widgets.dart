@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:kostara/config/app_locale.dart';
 import 'package:kostara/ui/core/themes/app_colors.dart';
 
 // ---------- KOMPONEN BERSAMA ----------
@@ -12,6 +13,7 @@ class PageHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    KostaraLocaleScope.of(context);
     return Padding(
       padding: const EdgeInsets.all(16),
       child: Row(
@@ -40,6 +42,7 @@ class SectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    KostaraLocaleScope.of(context);
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.symmetric(horizontal: 16),
@@ -71,6 +74,14 @@ class UploadBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final uploadTitle = context.tr(
+      'Pilih Foto Bukti Pembayaran',
+      'Choose Payment Proof Photo',
+    );
+    final uploadSubtitle = context.tr(
+      'atau unggah dari galeri',
+      'or upload from gallery',
+    );
     return GestureDetector(
       onTap: onTap,
       child: Container(
@@ -86,16 +97,19 @@ class UploadBox extends StatelessWidget {
                 borderRadius: BorderRadius.circular(8),
                 child: Image.file(file!, fit: BoxFit.cover),
               )
-            : const Column(
+            : Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.camera_alt, size: 36),
-                  SizedBox(height: 8),
-                  Text('Pilih Foto Bukti Pembayaran',
-                      style:
-                          TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                  Text('atau unggah dari galeri',
-                      style: TextStyle(fontSize: 11)),
+                  const Icon(Icons.camera_alt, size: 36),
+                  const SizedBox(height: 8),
+                  Text(
+                    uploadTitle,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  Text(uploadSubtitle, style: const TextStyle(fontSize: 11)),
                 ],
               ),
       ),
@@ -106,16 +120,20 @@ class UploadBox extends StatelessWidget {
 class ActionButtons extends StatelessWidget {
   final VoidCallback onCancel;
   final VoidCallback onSubmit;
-  final String submitLabel;
+  final String? submitLabel;
   const ActionButtons({
     super.key,
     required this.onCancel,
     required this.onSubmit,
-    this.submitLabel = 'Kirim',
+    this.submitLabel,
   });
 
   @override
   Widget build(BuildContext context) {
+    final cancelText = context.tr('Batal', 'Cancel');
+    final defaultSubmit = context.tr('Kirim', 'Submit');
+    final resolvedSubmitLabel = submitLabel ?? defaultSubmit;
+
     return Padding(
       padding: const EdgeInsets.all(16),
       child: Row(
@@ -131,8 +149,10 @@ class ActionButtons extends StatelessWidget {
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(8)),
               ),
-              child: const Text('Batal',
-                  style: TextStyle(fontWeight: FontWeight.bold)),
+              child: Text(
+                cancelText,
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
             ),
           ),
           const SizedBox(width: 16),
@@ -146,8 +166,10 @@ class ActionButtons extends StatelessWidget {
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(8)),
               ),
-              child: Text(submitLabel,
-                  style: const TextStyle(fontWeight: FontWeight.bold)),
+              child: Text(
+                resolvedSubmitLabel,
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
             ),
           ),
         ],
@@ -177,9 +199,9 @@ class LogoutButton extends StatelessWidget {
           ),
         ),
         icon: const Icon(Icons.logout_rounded, size: 18, color: Colors.white),
-        label: const Text(
-          'Keluar',
-          style: TextStyle(
+        label: Text(
+          context.tr('Keluar', 'Sign Out'),
+          style: const TextStyle(
             color: Colors.white,
             fontSize: 13,
             fontWeight: FontWeight.bold,
